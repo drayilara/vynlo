@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Space_Grotesk, Inter } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/next";
+import { VynloToaster } from "@/lib/toast";
 
 const spaceGrotesk = Space_Grotesk({
   variable: "--font-space-grotesk",
@@ -53,6 +55,10 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col">
         {children}
+        <VynloToaster />
+        <Script id="crisp-widget" strategy="afterInteractive">
+          {`window.$crisp=[];window.CRISP_WEBSITE_ID="aa33fd17-3f53-4e76-9294-2b78ed9bc8a5";(function(){d=document;s=d.createElement("script");s.src="https://client.crisp.chat/l.js";s.async=1;d.getElementsByTagName("head")[0].appendChild(s);})();`}
+        </Script>
         <Analytics />
       </body>
     </html>

@@ -1,0 +1,173 @@
+'use client';
+
+import React from 'react';
+import { Icon } from '@/app/(app)/studio/_components/ui/Icon';
+import { ConfirmDeleteModal } from '@/app/(app)/studio/_components/output/HistoryItem';
+import { getDisplaySrc, downloadAsset } from '@/app/(app)/studio/_lib/asset-utils';
+import { USE_IN_TOOL_ROUTES, getUseInOptions } from '@/app/(app)/studio/_lib/asset-pipe-config';
+import type { Asset } from '@/app/(app)/studio/_lib/types';
+import { getModelDisplayName } from '@/app/(app)/studio/_lib/payload-builders';
+
+interface AssetModalProps {
+  item: Asset;
+  allItems: Asset[];
+  onClose: () => void;
+  onNavigate: (item: Asset) => void;
+  onUseAssetIn?: (asset: Asset, toolId: string) => void;
+  onDeleteAsset?: (asset: Asset) => void;
+}
+
+export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, onDeleteAsset }: AssetModalProps) {
+  const idx = allItems.findIndex(x => x.id === item.id);
+  const prev = idx > 0 ? allItems[idx - 1] : null;
+  const next = idx < allItems.length - 1 ? allItems[idx + 1] : null;
+  const [copied, setCopied] = React.useState(false);
+  const [pendingDelete, setPendingDelete] = React.useState(false);
+
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowLeft' && prev) onNavigate(prev);
+      if (e.key === 'ArrowRight' && next) onNavigate(next);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [item, prev, next, onClose, onNavigate]);
+
+  // Reset copied state when navigating to a different asset
+  React.useEffect(() => { setCopied(false); }, [item.id]);
+
+  const isVideo = item.kind === 'video';
+  const prompt = item.prompt || '';
+  const useInOptions = getUseInOptions(item.kind);
+
+  const handleCopy = () => {
+    if (!prompt) return;
+    navigator.clipboard.writeText(prompt).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        {/* Top-left close */}
+        <button className="modal__close" onClick={onClose} type="button" title="Close (Esc)">
+          <Icon name="close" />
+        </button>
+
+        {/* Stage with peeks */}
+        <div className="modal__stage">
+          {prev && (
+            <button
+              className="modal__peek modal__peek--left"
+              onClick={() => onNavigate(prev)}
+              type="button"
+              aria-label="Previous"
+            >
+              <img src={getDisplaySrc(prev)} alt="" />
+              <span className="modal__peek-chip">
+                <Icon name="chevron_left" />
+              </span>
+            </button>
+          )}
+
+          <div className="modal__asset">
+            <div className="modal__asset-frame" data-kind={item.kind}>
+              {isVideo
+                ? <video src={item.src} controls playsInline autoPlay />
+                : <img src={getDisplaySrc(item)} alt="" />
+              }
+            </div>
+            <div className="modal__counter">{idx + 1} / {allItems.length}</div>
+          </div>
+
+          {next && (
+            <button
+              className="modal__peek modal__peek--right"
+              onClick={() => onNavigate(next)}
+              type="button"
+              aria-label="Next"
+            >
+              <img src={getDisplaySrc(next)} alt="" />
+              <span className="modal__peek-chip">
+                <Icon name="chevron_right" />
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* Right rail -- metadata */}
+        <aside className="modal__rail">
+          <div className="modal__rail-body">
+            <div className="rail-section">
+              <div className="rail-section__head">
+                <Icon name="short_text" />
+                <span className="rail-section__title">Prompt</span>
+                {prompt && (
+                  <button
+                    className="rail-copy"
+                    type="button"
+                    title={copied ? 'Copied!' : 'Copy prompt'}
+                    onClick={handleCopy}
+                    style={copied ? { color: 'var(--accent)' } : undefined}
+                  >
+                    <Icon name={copied ? 'check' : 'content_copy'} /> {copied ? 'Copied' : 'Copy'}
+                  </button>
+                )}
+              </div>
+              {prompt ? (
+                <div className="rail-prompt">{prompt}</div>
+              ) : (
+                <div className="rail-prompt" style={{ color: 'var(--muted)' }}>No prompt</div>
+              )}
+            </div>
+
+            <div className="rail-section">
+              <div className="rail-section__head">
+                <Icon name="tune" />
+                <span className="rail-section__title">Details</span>
+              </div>
+              <dl className="rail-dl">
+                <div><dt>Type</dt><dd>{isVideo ? 'Video' : 'Image'}</dd></div>
+                <div><dt>Model</dt><dd>{item.model ? getModelDisplayName(item.model) : '—'}</dd></div>
+                {isVideo && item.duration && <div><dt>Duration</dt><dd>{typeof item.duration === 'number' ? `${item.duration}s` : String(item.duration)}</dd></div>}
+                <div><dt>Credits</dt><dd>{item.creditCost != null ? item.creditCost : '—'}</dd></div>
+                <div><dt>Created</dt><dd>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—'}</dd></div>
+              </dl>
+            </div>
+
+
+          </div>
+
+          <div className="modal__rail-actions">
+            {useInOptions.map((toolId) => {
+              const route = USE_IN_TOOL_ROUTES[toolId];
+              return (
+                <button
+                  key={toolId}
+                  className="rail-action"
+                  type="button"
+                  onClick={() => { onUseAssetIn?.(item, toolId); onClose(); }}
+                >
+                  <Icon name={route.icon} /> {route.label}
+                </button>
+              );
+            })}
+            <button className="rail-action rail-action--primary" type="button" onClick={() => downloadAsset(item)}><Icon name="download" /> Download</button>
+            <button className="rail-action rail-action--danger" type="button" onClick={() => setPendingDelete(true)}><Icon name="delete" /> Delete</button>
+          </div>
+        </aside>
+
+        {pendingDelete && (
+          <ConfirmDeleteModal
+            asset={item}
+            onCancel={() => setPendingDelete(false)}
+            onConfirm={() => { setPendingDelete(false); onDeleteAsset?.(item); onClose(); }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

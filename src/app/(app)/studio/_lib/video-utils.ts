@@ -1,0 +1,195 @@
+import type { VideoCreateState, VideoInputMode, VideoModel, UploadedImage, OptionItem } from './types';
+
+/* ── Centralized model capability config ── */
+
+interface ImageConstraints {
+  formats: string;
+  maxSizeMB: number;
+}
+
+interface ModelCapability {
+  ratios: OptionItem[];
+  durations: OptionItem[];
+  defaultDuration: number;
+  durationFixed: boolean;
+  maxImages: number;
+  multiRef: boolean;
+  qualityDisabled: string[];
+  draftQualityDisabled: string[];
+  hasDraftMode: boolean;
+  imageConstraints: ImageConstraints;
+}
+
+const RATIOS_VEO: OptionItem[] = [
+  { id: '9:16', w: 12, h: 20, sub: 'Portrait' },
+  { id: '16:9', w: 22, h: 12, sub: 'Landscape' },
+];
+
+const RATIOS_KLING: OptionItem[] = [
+  { id: '9:16', w: 12, h: 20, sub: 'Portrait' },
+  { id: '16:9', w: 22, h: 12, sub: 'Landscape' },
+  { id: '1:1',  w: 18, h: 18, sub: 'Square' },
+];
+
+const RATIOS_SEEDANCE: OptionItem[] = [
+  { id: '9:16', w: 12, h: 20, sub: 'Portrait' },
+  { id: '16:9', w: 22, h: 12, sub: 'Landscape' },
+  { id: '1:1',  w: 18, h: 18, sub: 'Square' },
+  { id: '4:3',  w: 20, h: 15, sub: 'Standard' },
+  { id: '3:4',  w: 15, h: 20, sub: 'Tall' },
+  { id: '21:9', w: 24, h: 10, sub: 'Cinematic' },
+];
+
+const DURATIONS_KLING: OptionItem[] = [
+  { id: '3',  label: '3s' },
+  { id: '5',  label: '5s' },
+  { id: '10', label: '10s' },
+  { id: '15', label: '15s' },
+];
+
+const DURATIONS_SEEDANCE: OptionItem[] = [
+  { id: '4',  label: '4s' },
+  { id: '8',  label: '8s' },
+  { id: '12', label: '12s' },
+  { id: '15', label: '15s' },
+];
+
+const DURATIONS_VEO: OptionItem[] = [
+  { id: '8', label: '8s' },
+];
+
+export const MODEL_CAPS: Record<VideoModel, ModelCapability> = {
+  veo3: {
+    ratios: RATIOS_VEO,
+    durations: DURATIONS_VEO,
+    defaultDuration: 8,
+    durationFixed: true,
+    maxImages: 2,
+    multiRef: false,
+    qualityDisabled: [],
+    draftQualityDisabled: [],
+    hasDraftMode: true,
+    imageConstraints: { formats: 'JPG, PNG', maxSizeMB: 10 },
+  },
+  kling3: {
+    ratios: RATIOS_KLING,
+    durations: DURATIONS_KLING,
+    defaultDuration: 5,
+    durationFixed: false,
+    maxImages: 2,
+    multiRef: false,
+    qualityDisabled: ['cinema'],
+    draftQualityDisabled: [],
+    hasDraftMode: false,
+    imageConstraints: { formats: 'JPG, PNG', maxSizeMB: 10 },
+  },
+  seedance2: {
+    ratios: RATIOS_SEEDANCE,
+    durations: DURATIONS_SEEDANCE,
+    defaultDuration: 8,
+    durationFixed: false,
+    maxImages: 9,
+    multiRef: true,
+    qualityDisabled: [],
+    draftQualityDisabled: ['cinema'],
+    hasDraftMode: true,
+    imageConstraints: { formats: 'JPEG, PNG, WEBP', maxSizeMB: 30 },
+  },
+};
+
+/* ── Helpers that read from MODEL_CAPS ── */
+
+export function getModelCaps(model: string): ModelCapability {
+  return MODEL_CAPS[model as VideoModel] ?? MODEL_CAPS.seedance2;
+}
+
+/** Filter to only images that have been filled (non-empty URL) */
+export function filledImages(images: UploadedImage[]): UploadedImage[] {
+  return images.filter(i => !!i.url);
+}
+
+/* ── Derive input mode from uploaded images ── */
+
+export function deriveInputMode(images: UploadedImage[]): VideoInputMode {
+  const filled = filledImages(images);
+  if (filled.length === 0) return 'TEXT_ONLY';
+  if (filled.length === 1) return 'SINGLE_FRAME';
+  if (filled.length === 2) return 'FIRST_LAST';
+  return 'MULTI_REF';
+}
+
+/**
+ * Clamp form values to match model capabilities.
+ * Returns a patch object with only the fields that need changing, or null if nothing needs fixing.
+ */
+export function clampToModel(state: VideoCreateState): Partial<VideoCreateState> | null {
+  const caps = MODEL_CAPS[state.model as VideoModel] ?? MODEL_CAPS.seedance2;
+  const patch: Partial<VideoCreateState> = {};
+  let changed = false;
+
+  // Clamp aspect ratio
+  const validRatios = caps.ratios.map(r => r.id);
+  if (!validRatios.includes(state.aspectRatio)) {
+    patch.aspectRatio = validRatios[0];
+    changed = true;
+  }
+
+  // Clamp quality
+  if (caps.qualityDisabled.includes(state.quality)) {
+    patch.quality = 'standard';
+    changed = true;
+  }
+
+  // Reset duration to model default when current value isn't in the new model's options
+  const validDurationIds = caps.durations.map(d => d.id);
+  if (!validDurationIds.includes(String(state.duration))) {
+    patch.duration = caps.defaultDuration;
+    changed = true;
+  }
+
+  // Turn off draft mode if model doesn't support it
+  if (state.draftMode && !caps.hasDraftMode) {
+    patch.draftMode = false;
+    changed = true;
+  }
+
+  // Clamp image mode to 'frames' if model doesn't support refs
+  if (state.imageMode === 'refs' && !caps.multiRef) {
+    patch.imageMode = 'frames';
+    // Keep only first 2 images, reindex as frame slots
+    const filled = state.images.filter(i => !!i.url).slice(0, 2);
+    patch.images = filled.map((img, idx) => ({ ...img, slot: idx }));
+    changed = true;
+  }
+
+  return changed ? patch : null;
+}
+
+/* ── Validation (Section 8 of spec) ── */
+
+export interface ValidationError {
+  field: string;
+  message: string;
+}
+
+export function validateVideoForm(state: VideoCreateState): ValidationError[] {
+  const errors: ValidationError[] = [];
+  const filled = filledImages(state.images);
+
+  if (state.prompt.length < 3) {
+    errors.push({ field: 'prompt', message: 'Please write a prompt before generating' });
+  }
+
+  const caps = MODEL_CAPS[state.model];
+  if (filled.length > caps.maxImages) {
+    errors.push({ field: 'images', message: `${VIDEO_MODEL_NAMES[state.model]} supports up to ${caps.maxImages} images.` });
+  }
+
+  return errors;
+}
+
+const VIDEO_MODEL_NAMES: Record<VideoModel, string> = {
+  veo3: 'Veo 3.1',
+  kling3: 'Kling 3.0',
+  seedance2: 'Seedance 2.0',
+};

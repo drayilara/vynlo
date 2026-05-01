@@ -1,0 +1,115 @@
+'use client';
+
+import { useRef, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
+import { useAuth } from '@/lib/auth/AuthProvider';
+import { getWorkspacePrefix } from '@/lib/workspace/utils';
+import { TopBar } from './TopBar';
+import { SectionNav } from './SectionNav';
+import { useBillingModal } from '@/lib/billing/use-billing-modal';
+import { BuyCreditsModal } from '../billing/BuyCreditsModal';
+import { TrialCountdownBar } from '../billing/TrialCountdownBar';
+
+export function StudioShell({ children }: { children: ReactNode }) {
+  const { collapsed, toggleCollapsed, media, setMedia, hasMounted } = useStudio();
+  const { user, openAuthModal } = useAuth();
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const routePrefix = getWorkspacePrefix(pathname);
+  const billing = useBillingModal();
+
+  const bType = billing.billingState?.type;
+  const showTrialBar = bType === 'trial_active' || bType === 'trial_locked';
+  const trialData = showTrialBar && (bType === 'trial_active' || bType === 'trial_locked')
+    ? billing.billingState!.trial : undefined;
+  const showBuyCredits = bType === 'active' || bType === 'canceled' || bType === 'past_due';
+  const billingStatus = showBuyCredits ? bType : undefined;
+  const accessUntil = bType === 'canceled' && billing.billingState?.type === 'canceled'
+    ? billing.billingState.sub.current_period_end
+    : undefined;
+
+  // Derive section from pathname
+  const section = (() => {
+    if (pathname.endsWith('/home') || pathname === '/home') return 'home';
+    if (pathname.endsWith('/uploads') || pathname === '/uploads') return 'uploads';
+    if (pathname.includes('/projects') || pathname === '/projects') return 'projects';
+    if (pathname.includes('/settings')) return 'settings';
+    if (pathname.includes('/billing')) return 'billing';
+    if (pathname.includes('/studio') || pathname === '/studio') return 'studio';
+    return 'studio';
+  })();
+
+  const handleSection = (s: string) => {
+    if (!user) { openAuthModal(); return; }
+    if (s === 'home') router.push(`${routePrefix}/home`);
+    else if (s === 'uploads') router.push(`${routePrefix}/uploads`);
+    else if (s === 'projects') router.push(`${routePrefix}/projects`);
+    else if (s === 'settings') router.push(`${routePrefix}/settings`);
+    else router.push(`${routePrefix}/studio`);
+  };
+
+  const handleMedia = (m: string) => {
+    if (!user) { openAuthModal(); return; }
+    setMedia(m);
+    if (section !== 'studio') router.push(`${routePrefix}/studio`);
+  };
+
+  if (!hasMounted) {
+    return (
+      <div className="shell vynlo" style={{ height: '100vh', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="shell vynlo" data-screen-label="Studio shell" data-trial-bar={showTrialBar || undefined} style={{ height: '100vh', overflow: 'hidden' }}>
+      {showTrialBar && trialData && (
+        <TrialCountdownBar
+          status={bType === 'trial_active' ? 'active' : 'locked'}
+          expiresAt={trialData.expires_at}
+          credits={trialData.credits}
+          workspaceId={billing.workspaceId}
+        />
+      )}
+      <TopBar routePrefix={routePrefix} onBuyCredits={() => billing.openBuyCredits()} showBuyCredits={showBuyCredits} />
+      <div
+        className="workspace"
+        data-nav-collapsed={collapsed}
+        ref={workspaceRef}
+      >
+        <SectionNav
+          collapsed={collapsed}
+          onToggle={toggleCollapsed}
+          media={media}
+          onMedia={handleMedia}
+          section={section}
+          onSection={handleSection}
+          creditBalance={billing.balance}
+          creditsLoading={billing.isLoading}
+        />
+        {!user ? (
+          <div
+            className="auth-gate-wrap"
+            onClickCapture={(e) => { e.preventDefault(); e.stopPropagation(); openAuthModal(); }}
+          >
+            {children}
+          </div>
+        ) : (
+          children
+        )}
+      </div>
+      <BuyCreditsModal
+        open={billing.modalState?.type === 'buy_credits'}
+        onOpenChange={(open) => { if (!open) billing.close(); }}
+        context="standalone"
+        workspaceId={billing.workspaceId}
+        billingStatus={billingStatus}
+        accessUntil={accessUntil}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,164 @@
+import type { Vendor, JobInput } from './types';
+import { createServiceClient } from '@/lib/supabase/service';
+import { checkVendorCapacity } from './rate-limiter';
+import { dispatchToVendor } from './dispatch';
+import { reserveCredits, InsufficientCreditsError } from '@/lib/credits-engine';
+import { releaseJobCredits } from '@/lib/job-engine/billing';
+import { canGenerate, getBillingMode, type BillingMode } from '@/lib/billing/gate';
+import { inngest } from '@/lib/inngest';
+
+interface CreateJobResult {
+  id: string;
+  status: string;
+}
+
+/**
+ * Orchestrates job creation: save → reserve credits → dispatch via Inngest.
+ * Uses the service-role client (bypasses RLS) because we need UPDATE access.
+ * Auth is validated in the API route before calling this.
+ */
+export async function createJob(
+  userId: string,
+  input: JobInput,
+): Promise<CreateJobResult> {
+  const supabase = createServiceClient();
+  const creditCost = input.credit_cost ?? 0;
+
+  // 1. Billing gate — check access + sufficient credits
+  let billingMode: BillingMode = 'wallet';
+  if (creditCost > 0) {
+    const gate = await canGenerate(input.workspace_id, creditCost);
+    if (!gate.allowed) {
+      throw new InsufficientCreditsError(
+        gate.reason === 'insufficient_credits'
+          ? `Insufficient credits (need ${gate.shortfall} more)`
+          : gate.reason === 'trial_locked'
+            ? 'Trial ended'
+            : 'No active subscription',
+      );
+    }
+    billingMode = await getBillingMode(input.workspace_id);
+  }
+
+  // 2. Save to DB as queued
+  const { data: job, error: insertError } = await supabase
+    .from('jobs')
+    .insert({
+      workspace_id: input.workspace_id,
+      user_id: userId,
+      tool: input.tool,
+      model_id: input.model_id,
+      vendor: input.vendor,
+      prompt: input.prompt ?? '',
+      payload: input.payload ?? {},
+      result_type: input.result_type ?? null,
+      credit_cost: creditCost,
+      billing_mode: billingMode,
+      status: 'queued',
+    })
+    .select('id, status')
+    .single();
+
+  if (insertError || !job) {
+    throw new Error(`Failed to create job: ${insertError?.message}`);
+  }
+
+  // 3. Charge credits based on billing mode
+  if (creditCost > 0) {
+    try {
+      if (billingMode === 'trial') {
+        await supabase.rpc('decrement_trial_credits', {
+          p_workspace_id: input.workspace_id,
+          p_amount: creditCost,
+        });
+        // Trial: cost is final at creation — mark captured immediately
+        await supabase.from('jobs')
+          .update({ billing_status: 'captured' })
+          .eq('id', job.id);
+      } else {
+        await reserveCredits(input.workspace_id, job.id, creditCost);
+      }
+    } catch (err) {
+      await supabase.from('jobs').delete().eq('id', job.id);
+      throw err;
+    }
+  }
+
+  // 4. Send to Inngest for dispatch
+  await inngest.send({
+    id: `dispatch-${job.id}`,
+    name: 'jobs/dispatch.requested',
+    data: {
+      jobId: job.id,
+      vendor: input.vendor,
+      modelId: input.model_id,
+      payload: input.payload ?? {},
+    },
+  });
+
+  return { id: job.id, status: 'queued' };
+}
+
+/**
+ * Attempts to dispatch a single job. Used by Inngest dispatch-job and cleanup sweep.
+ * Claims the job atomically via dispatched_at to prevent double-dispatch.
+ * Updates the job in-place: queued → running (success) or queued → failed (error).
+ */
+export async function tryDispatch(
+  jobId: string,
+  vendor: Vendor,
+  modelId: string,
+  payload: Record<string, unknown>,
+): Promise<boolean> {
+  const supabase = createServiceClient();
+
+  // Rate check
+  const capacity = await checkVendorCapacity(supabase, vendor);
+  if (!capacity.allowed) {
+    return false;
+  }
+
+  // Claim the job atomically to prevent double-dispatch
+  const { data: claimed } = await supabase
+    .from('jobs')
+    .update({ dispatched_at: new Date().toISOString() })
+    .eq('id', jobId)
+    .eq('status', 'queued')
+    .is('dispatched_at', null)
+    .select('id')
+    .maybeSingle();
+
+  if (!claimed) return false;
+
+  try {
+    const { vendorJobId } = await dispatchToVendor(vendor, modelId, payload, jobId);
+
+    await supabase
+      .from('jobs')
+      .update({
+        status: 'running',
+        vendor_job_id: vendorJobId,
+        started_at: new Date().toISOString(),
+      })
+      .eq('id', jobId);
+
+    return true;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[engine] dispatch failed for job ${jobId}:`, message);
+
+    await supabase
+      .from('jobs')
+      .update({
+        status: 'failed',
+        error_message: message,
+        completed_at: new Date().toISOString(),
+      })
+      .eq('id', jobId);
+
+    // Release/refund credits for the failed job (handles both wallet and trial mode)
+    await releaseJobCredits(jobId);
+
+    return false;
+  }
+}

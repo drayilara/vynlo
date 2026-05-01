@@ -1,0 +1,93 @@
+'use client'
+
+import { useState, useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
+import { useWorkspace } from '@/lib/workspace/WorkspaceProvider'
+import { useBillingState } from '@/lib/billing/use-billing-state'
+
+type Phase = 'polling' | 'success' | 'timeout'
+
+const POLL_INTERVAL = 3_000
+const TIMEOUT_MS = 120_000
+const SUCCESS_REDIRECT_MS = 3_000
+
+export default function CheckoutSuccessPage() {
+  const { workspaceId } = useWorkspace()
+  const router = useRouter()
+  const [phase, setPhase] = useState<Phase>('polling')
+  const startRef = useRef(Date.now())
+
+  const { state } = useBillingState(
+    workspaceId,
+    phase === 'polling' ? { refreshInterval: POLL_INTERVAL } : undefined,
+  )
+
+  // Check for resolution or timeout
+  useEffect(() => {
+    if (phase !== 'polling') return
+
+    if (state?.type === 'active' || state?.type === 'trial_active') {
+      setPhase('success')
+    }
+
+    if (Date.now() - startRef.current > TIMEOUT_MS) {
+      setPhase('timeout')
+    }
+  }, [phase, state])
+
+  // Redirect to home after success
+  useEffect(() => {
+    if (phase !== 'success') return
+    const t = setTimeout(() => {
+      router.replace(`/workspace/${workspaceId}/home`)
+    }, SUCCESS_REDIRECT_MS)
+    return () => clearTimeout(t)
+  }, [phase, router, workspaceId])
+
+  return (
+    <div className="activate" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="activate__header">
+        <span className="activate__logo">V<span style={{ color: 'var(--accent)' }}>y</span>nlo</span>
+      </div>
+      <div className="activation-pending">
+        {phase === 'polling' ? (
+          <>
+            <span className="material-symbols-outlined activation-pending__lock">lock</span>
+            <p className="activation-pending__heading">Please hang tight</p>
+            <p className="activation-pending__text">We are processing your payment...</p>
+            <div className="activation-pending__spinner" />
+          </>
+        ) : phase === 'success' ? (
+          <>
+            <span className="material-symbols-outlined" style={{ fontSize: 40, color: 'var(--accent)' }}>check_circle</span>
+            <p className="activation-pending__success">You're all set!</p>
+            <p className="activation-pending__text">Redirecting you now...</p>
+          </>
+        ) : (
+          <>
+            <span className="material-symbols-outlined" style={{ fontSize: 40, color: 'var(--muted)' }}>schedule</span>
+            <p className="activation-pending__heading">Taking longer than expected</p>
+            <p className="activation-pending__text">
+              Your payment was received — please contact support if your credits don't appear within a few minutes.
+            </p>
+            <a
+              href={`/workspace/${workspaceId}/home`}
+              style={{
+                marginTop: 8,
+                padding: '10px 20px',
+                borderRadius: 'var(--radius-md)',
+                background: 'var(--surface-high)',
+                color: 'var(--fg)',
+                fontSize: '13px',
+                fontWeight: 500,
+                textDecoration: 'none',
+              }}
+            >
+              Go to home
+            </a>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

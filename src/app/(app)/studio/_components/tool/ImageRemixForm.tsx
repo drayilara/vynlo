@@ -1,0 +1,183 @@
+'use client';
+
+import { useState } from 'react';
+import type { RemixState } from '@/app/(app)/studio/_lib/types';
+import { getModelConfig, getModelDefaults, getModelsForCapability } from '@/app/(app)/studio/_lib/model-config';
+import { FieldLabel } from '../ui/FieldLabel';
+import { RichPicker } from '../ui/RichPicker';
+import type { RichPickerOption } from '@/app/(app)/studio/_lib/types';
+import { ControlRenderer } from '../ui/ControlRenderer';
+import { UploadZone } from '../ui/UploadZone';
+import { PromptModal } from '../ui/PromptModal';
+import { Icon } from '../ui/Icon';
+import { getCreditRate, formatCreditLabel } from '@/app/(app)/studio/_lib/credit-config';
+
+interface ImageRemixFormProps {
+  state: RemixState;
+  set: (patch: Partial<RemixState>) => void;
+}
+
+/* Build rich picker options for image.edit models */
+function buildPickerOptions(): RichPickerOption[] {
+  const models = getModelsForCapability('image.edit');
+  return models.map(m => {
+    const parts = m.sub.split(' \u00B7 ');
+    const { mode, rate, surcharge } = getCreditRate(m.id, 'image.edit');
+    return {
+      id: m.id,
+      name: m.display_name,
+      provider: parts[0] ?? '',
+      descriptor: parts[1] ?? '',
+      credits: formatCreditLabel(mode, rate, surcharge),
+    };
+  });
+}
+
+const PICKER_OPTIONS = buildPickerOptions();
+
+export function ImageRemixForm({ state, set }: ImageRemixFormProps) {
+  const [expanded, setExpanded] = useState(false);
+
+  const effectiveModel = state.model === 'auto' ? 'nano-banana-2' : state.model;
+  const config = getModelConfig(effectiveModel, 'image.edit');
+  const maxChars = config?.prompt_limits?.max_chars;
+  const charCount = state.prompt.length;
+  const inputConfig = config?.inputs?.[0];
+  const maxImages = inputConfig?.max ?? 8;
+  const maxSizeMb = inputConfig?.max_size_mb ?? 30;
+  const acceptTypes = inputConfig?.accept ?? ['image/jpeg', 'image/png', 'image/webp'];
+
+  const charHint = maxChars
+    ? `${charCount.toLocaleString()} / ${maxChars.toLocaleString()}`
+    : undefined;
+  const charColor = maxChars && charCount / maxChars > 0.95
+    ? '#FF5555'
+    : maxChars && charCount / maxChars > 0.8
+      ? '#FFB800'
+      : undefined;
+
+  const handleModelChange = (modelId: string) => {
+    if (modelId === 'auto') {
+      set({ model: 'auto', controls: getModelDefaults('nano-banana-2', 'image.edit') });
+    } else {
+      set({ model: modelId, controls: getModelDefaults(modelId, 'image.edit') });
+    }
+  };
+
+  const handleControlChange = (key: string, value: string | number | boolean) => {
+    set({ controls: { ...state.controls, [key]: value } });
+  };
+
+  const sources = state.sources ?? [];
+  const canAddMore = sources.length < maxImages;
+
+  const addSource = (src: string) => {
+    if (sources.length < maxImages) {
+      set({ sources: [...sources, src] });
+    }
+  };
+
+  const removeSource = (index: number) => {
+    set({ sources: sources.filter((_, i) => i !== index) });
+  };
+  const acceptStr = acceptTypes.map(t => t.split('/')[1]?.toUpperCase()).join(', ');
+
+  return (
+    <>
+      {/* Source images */}
+      <div className="field">
+        <FieldLabel hint={`${sources.length} / ${maxImages}`}>
+          Reference images
+        </FieldLabel>
+
+        {/* Attached images grid */}
+        {sources.length > 0 && (
+          <div className="remix-thumbs">
+            {sources.map((src, i) => (
+              <div key={`${src}-${i}`} className="remix-thumb">
+                <img src={src} alt="" />
+                <button
+                  type="button"
+                  className="remix-thumb__remove"
+                  onClick={() => removeSource(i)}
+                >
+                  <Icon name="close" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Upload zone for adding more */}
+        {canAddMore && (
+          <UploadZone
+            label={sources.length === 0 ? 'Drop an image to remix' : 'Add another image'}
+            sub={<>{acceptStr} up to {maxSizeMb}MB &middot; <span className="upload__link">browse</span> or drag from assets</>}
+            slotId="remix.source"
+            onAsset={(a) => addSource(a.src)}
+          />
+        )}
+      </div>
+
+      {/* Prompt */}
+      <div className="field">
+        <FieldLabel required hint={charHint} hintColor={charColor}>Prompt</FieldLabel>
+        <div className="prompt-wrap">
+          <textarea
+            className="textarea"
+            value={state.prompt}
+            onChange={e => set({ prompt: e.target.value })}
+            maxLength={maxChars}
+            placeholder="Make the model hold my product in a ..."
+          />
+          <button
+            type="button"
+            className="prompt-expand-btn"
+            onClick={() => setExpanded(true)}
+            title="Expand prompt editor"
+          >
+            <Icon name="open_in_full" />
+          </button>
+        </div>
+      </div>
+
+      {expanded && (
+        <PromptModal
+          value={state.prompt}
+          onChange={v => set({ prompt: v })}
+          maxChars={maxChars}
+          charHint={charHint}
+          charColor={charColor}
+          onClose={() => setExpanded(false)}
+        />
+      )}
+
+      {/* Model — Rich Picker with Auto */}
+      <div className="field">
+        <FieldLabel>Model</FieldLabel>
+        <RichPicker
+          value={state.model}
+          onChange={handleModelChange}
+          options={PICKER_OPTIONS}
+          autoOption={{
+            label: 'Auto',
+            description: 'We choose the best model for your prompt',
+            creditRange: '10–20',
+            badge: 'Recommended',
+          }}
+        />
+      </div>
+
+      {/* Dynamic controls from config */}
+      {config && Object.entries(config.controls).map(([key, control]) => (
+        <ControlRenderer
+          key={key}
+          name={key}
+          control={control}
+          value={state.controls[key] ?? control.default}
+          onChange={v => handleControlChange(key, v)}
+        />
+      ))}
+    </>
+  );
+}
