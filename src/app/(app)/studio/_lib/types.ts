@@ -246,6 +246,7 @@ export interface AssetPayload {
   src: string;
   kind?: 'image' | 'video' | 'audio';
   name?: string;
+  coverSrc?: string;
 }
 
 export interface FormsState {
