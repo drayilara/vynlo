@@ -60,7 +60,7 @@ export const VoicePicker = forwardRef(function VoicePicker({ value, onChange }: 
     if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
   }, []);
 
-  const handlePreview = useCallback((e: React.MouseEvent, voice: SharedVoice) => {
+  const handlePreview = useCallback((e: React.SyntheticEvent, voice: SharedVoice) => {
     e.stopPropagation();
     if (!voice.preview_url) return;
 

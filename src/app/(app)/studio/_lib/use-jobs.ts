@@ -139,10 +139,11 @@ export function useActiveJobs(opts?: {
           completed_at: null,
           dispatched_at: null,
           credit_cost: null,
+          billing_mode: 'wallet',
           billing_status: 'none',
           actual_duration_s: null,
           dismissed: false,
-        } as JobRow);
+        } satisfies JobRow);
       }
       return next;
     });
