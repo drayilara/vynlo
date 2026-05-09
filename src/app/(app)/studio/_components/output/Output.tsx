@@ -27,10 +27,13 @@ interface OutputProps {
   onNavigate?: (asset: Asset) => void;
   useAssetIn?: (asset: Asset, toolId: string) => void;
   onDeleteAsset?: (asset: Asset) => void;
+  onSaveAsActor?: (asset: Asset) => void;
+  onSaveAsSystemActor?: (asset: Asset) => void;
+  isAdmin?: boolean;
   showResultsRef?: React.MutableRefObject<(() => void) | null>;
 }
 
-export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, history, hasMore, historyLoading, onLoadMore, onNavigate, useAssetIn, onDeleteAsset, showResultsRef }: OutputProps) {
+export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, history, hasMore, historyLoading, onLoadMore, onNavigate, useAssetIn, onDeleteAsset, onSaveAsActor, onSaveAsSystemActor, isAdmin, showResultsRef }: OutputProps) {
   const [openItem, setOpenItem] = React.useState<Asset | null>(null);
   const [useAssetOpen, setUseAssetOpen] = React.useState(false);
   const [browser, setBrowser] = React.useState<string | { projectId: string } | null>(null);
@@ -75,7 +78,12 @@ export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, 
         duration: j.actual_duration_s ?? undefined,
         origin: 'history' as const,
         createdAt: j.created_at,
-      })),
+      }))
+      .sort((a, b) => {
+        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return tb - ta;
+      }),
     [historyExcludingActive],
   );
   const failedHistoryJobs = React.useMemo(() =>
@@ -132,7 +140,7 @@ export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, 
             data-tip="Use an upload or project asset"
           >
             <Icon name="photo_library" />
-            <span>Use an asset</span>
+            <span>Uploads &amp; Projects</span>
           </button>
           {useAssetOpen && (
             <UseAssetPopover
@@ -185,7 +193,7 @@ export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, 
             onRedo={generate} onDismissJob={onDismissJob} hasHistory={hasHistory}
             historyItems={allItems} hasMore={hasMore} historyLoading={historyLoading}
             onLoadMore={onLoadMore} onOpen={setOpenItem} onUseAssetIn={handleUseAssetIn}
-            onDeleteAsset={onDeleteAsset} filters={filters}
+            onDeleteAsset={onDeleteAsset} onSaveAsActor={onSaveAsActor} onSaveAsSystemActor={onSaveAsSystemActor} isAdmin={isAdmin} filters={filters}
             projects={projects} projectsLoading={projectsLoading}
             onAddToProject={handleAddToProject} onCreateProject={handleCreateProject}
           />

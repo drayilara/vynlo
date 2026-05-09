@@ -17,7 +17,7 @@ export function ToolGrid({ tools, onPick }: ToolGridProps) {
           <div className="tool-card__icon"><Icon name={t.icon} /></div>
           <div>
             <div className="tool-card__title">{t.heading}</div>
-            <div className="tool-card__desc">{t.desc}</div>
+            {t.desc && <div className="tool-card__desc">{t.desc}</div>}
           </div>
         </button>
       ))}

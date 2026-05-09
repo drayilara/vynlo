@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
-import { signStorageUrl } from '@/lib/supabase/sign-url';
+import { resolveResultUrl } from '@/lib/supabase/sign-url';
 
 async function verifyWorkspace(userId: string, workspaceId: string, service: ReturnType<typeof createServiceClient>) {
   const { data } = await service
@@ -46,17 +46,18 @@ export async function GET(req: NextRequest) {
   // Group by project_id in JS (Supabase JS client doesn't support GROUP BY)
   const map = new Map<string, { project_id: string; project_name: string; count: number; thumbs: string[]; last_added: string }>();
   for (const row of data ?? []) {
+    const hasAsset = !!row.result_url;
     const thumb = row.cover_url || row.result_url;
     const existing = map.get(row.project_id);
     if (existing) {
-      existing.count++;
+      if (hasAsset) existing.count++;
       if (existing.thumbs.length < 3 && thumb) existing.thumbs.push(thumb);
       if (row.created_at > existing.last_added) existing.last_added = row.created_at;
     } else {
       map.set(row.project_id, {
         project_id: row.project_id,
         project_name: row.project_name,
-        count: 1,
+        count: hasAsset ? 1 : 0,
         thumbs: thumb ? [thumb] : [],
         last_added: row.created_at,
       });
@@ -66,13 +67,11 @@ export async function GET(req: NextRequest) {
   const projects = Array.from(map.values())
     .sort((a, b) => new Date(b.last_added).getTime() - new Date(a.last_added).getTime());
 
-  // Sign thumbnail URLs in parallel
-  const signed = await Promise.all(
-    projects.map(async (p) => ({
-      ...p,
-      thumbs: (await Promise.all(p.thumbs.map(u => signStorageUrl(u, service)))).filter(Boolean) as string[],
-    })),
-  );
+  // Resolve thumbnail URLs to public format
+  const signed = projects.map(p => ({
+    ...p,
+    thumbs: p.thumbs.map((u: string) => resolveResultUrl(u)).filter(Boolean) as string[],
+  }));
 
   return NextResponse.json({ projects: signed });
 }
@@ -94,12 +93,30 @@ export async function POST(req: NextRequest) {
   }
 
   const { workspace_id, name, job_ids } = body;
-  if (!workspace_id || !name || !job_ids?.length) {
-    return NextResponse.json({ error: 'Missing workspace_id, name, or job_ids' }, { status: 400 });
+  if (!workspace_id || !name) {
+    return NextResponse.json({ error: 'Missing workspace_id or name' }, { status: 400 });
   }
 
   if (!(await verifyWorkspace(user.id, workspace_id, service))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  const projectId = crypto.randomUUID();
+
+  // Empty project — insert a placeholder row
+  if (!job_ids?.length) {
+    const { error: insertError } = await service.from('projects').insert({
+      project_id: projectId,
+      workspace_id,
+      project_name: name,
+      result_url: '',
+      result_type: 'image',
+    });
+    if (insertError) {
+      console.error('[POST /api/projects]', insertError);
+      return NextResponse.json({ error: 'Failed to create project' }, { status: 500 });
+    }
+    return NextResponse.json({ project_id: projectId, name, added: 0 }, { status: 201 });
   }
 
   // Fetch job data for all requested jobs
@@ -113,7 +130,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No valid jobs found' }, { status: 404 });
   }
 
-  const projectId = crypto.randomUUID();
   const rows = jobs.map(j => ({
     project_id: projectId,
     workspace_id: workspace_id,

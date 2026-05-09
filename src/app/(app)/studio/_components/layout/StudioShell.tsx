@@ -3,7 +3,6 @@
 import { useRef, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
-import { useAuth } from '@/lib/auth/AuthProvider';
 import { getWorkspacePrefix } from '@/lib/workspace/utils';
 import { TopBar } from './TopBar';
 import { SectionNav } from './SectionNav';
@@ -13,7 +12,6 @@ import { TrialCountdownBar } from '../billing/TrialCountdownBar';
 
 export function StudioShell({ children }: { children: ReactNode }) {
   const { collapsed, toggleCollapsed, media, setMedia, hasMounted } = useStudio();
-  const { user, openAuthModal } = useAuth();
   const workspaceRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -43,7 +41,6 @@ export function StudioShell({ children }: { children: ReactNode }) {
   })();
 
   const handleSection = (s: string) => {
-    if (!user) { openAuthModal(); return; }
     if (s === 'home') router.push(`${routePrefix}/home`);
     else if (s === 'uploads') router.push(`${routePrefix}/uploads`);
     else if (s === 'projects') router.push(`${routePrefix}/projects`);
@@ -52,7 +49,6 @@ export function StudioShell({ children }: { children: ReactNode }) {
   };
 
   const handleMedia = (m: string) => {
-    if (!user) { openAuthModal(); return; }
     setMedia(m);
     if (section !== 'studio') router.push(`${routePrefix}/studio`);
   };
@@ -75,7 +71,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
           workspaceId={billing.workspaceId}
         />
       )}
-      <TopBar routePrefix={routePrefix} onBuyCredits={() => billing.openBuyCredits()} showBuyCredits={showBuyCredits} />
+      <TopBar routePrefix={routePrefix} />
       <div
         className="workspace"
         data-nav-collapsed={collapsed}
@@ -91,16 +87,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
           creditBalance={billing.balance}
           creditsLoading={billing.isLoading}
         />
-        {!user ? (
-          <div
-            className="auth-gate-wrap"
-            onClickCapture={(e) => { e.preventDefault(); e.stopPropagation(); openAuthModal(); }}
-          >
-            {children}
-          </div>
-        ) : (
-          children
-        )}
+        {children}
       </div>
       <BuyCreditsModal
         open={billing.modalState?.type === 'buy_credits'}

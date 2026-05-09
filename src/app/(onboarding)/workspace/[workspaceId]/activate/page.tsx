@@ -104,7 +104,11 @@ export default function ActivatePage() {
                       <span>${tier.monthlyEquiv}/mo</span>
                       <span className="activate__plan-savings">Save ${tier.savings}/yr</span>
                     </div>
-                  ) : null}
+                  ) : (
+                    <div className="activate__plan-equiv">
+                      <span className="activate__plan-loss">You lose ${plan.yearly.savings}/yr vs annual</span>
+                    </div>
+                  )}
 
                   <span className="activate__plan-credits">
                     {tier.credits.toLocaleString()} credits/{interval === 'monthly' ? 'mo' : 'yr'} · ~{feat.videosPerMonth * (interval === 'yearly' ? 12 : 1)} videos · ~{feat.imagesPerMonth * (interval === 'yearly' ? 12 : 1)} images

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useCallback, type ReactNode } from 'react';
+import { useState, useRef, useCallback, useEffect, type ReactNode } from 'react';
 import type { AssetPayload } from '@/app/(app)/studio/_lib/types';
 import {
   getActiveDragKind,
@@ -9,6 +9,7 @@ import {
   slotAccepts,
 } from '@/app/(app)/studio/_lib/asset-pipe-config';
 import { Icon } from './Icon';
+import { ImagePreviewModal } from './ImagePreviewModal';
 
 interface UploadZoneProps {
   image?: string | null;
@@ -19,10 +20,13 @@ interface UploadZoneProps {
   slotId?: string;
   onAsset?: (payload: AssetPayload) => void;
   contain?: boolean;
+  onBrowseActors?: () => void;
+  uploadFirst?: boolean;
 }
 
-export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, contain }: UploadZoneProps) {
+export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, contain, onBrowseActors, uploadFirst }: UploadZoneProps) {
   const [dragState, setDragState] = useState<'accept' | 'reject' | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const dragDepthRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -38,6 +42,23 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
     // Reset so same file can be re-selected
     e.target.value = '';
   }, [onAsset]);
+
+  useEffect(() => {
+    if (image || !onAsset) return;
+    const handler = (e: ClipboardEvent) => {
+      if (e.defaultPrevented) return;
+      const item = Array.from(e.clipboardData?.items || [])
+        .find(i => i.type.startsWith('image/'));
+      if (!item) return;
+      e.preventDefault();
+      const file = item.getAsFile();
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      onAsset({ id: file.name || 'pasted-image', src: url, kind: 'image', name: file.name || 'Pasted image' });
+    };
+    document.addEventListener('paste', handler);
+    return () => document.removeEventListener('paste', handler);
+  }, [image, onAsset]);
 
   const handleDragEnter = (e: React.DragEvent) => {
     e.preventDefault();
@@ -81,17 +102,25 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
 
   if (image) {
     return (
-      <div className={`upload upload--filled${contain ? ' upload--contain' : ''}`} {...dropProps}>
-        <img src={image} alt="" />
-        {name && <span className="upload__name">{name}</span>}
-        <button className="upload__remove" onClick={onClear} type="button">
-          <Icon name="close" />
-        </button>
-      </div>
+      <>
+        <div className={`upload upload--filled${contain ? ' upload--contain' : ''}`} {...dropProps}>
+          <img src={image} alt={name || 'Uploaded image'} onClick={() => setPreviewOpen(true)} style={{ cursor: 'pointer' }} />
+          {name && <span className="upload__name">{name}</span>}
+          <button className="upload__remove" onClick={onClear} type="button">
+            <Icon name="close" />
+          </button>
+        </div>
+        <ImagePreviewModal
+          open={previewOpen}
+          onOpenChange={setPreviewOpen}
+          src={image}
+          title={name || 'Preview'}
+        />
+      </>
     );
   }
 
-  return (
+  const uploadBtn = (
     <button className="upload" type="button" onClick={openFilePicker} {...dropProps}>
       <input
         ref={fileInputRef}
@@ -117,5 +146,25 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
         )}
       </span>
     </button>
+  );
+
+  if (!onBrowseActors) {
+    return <div className="upload-wrap">{uploadBtn}</div>;
+  }
+
+  const actorsBtn = (
+    <button type="button" className="upload__actors-btn" onClick={onBrowseActors}>
+      <Icon name="person" /> Browse actors
+    </button>
+  );
+
+  return (
+    <div className="upload-wrap upload-wrap--split">
+      {uploadFirst ? (
+        <>{uploadBtn}<div className="upload__divider"><span>or</span></div>{actorsBtn}</>
+      ) : (
+        <>{actorsBtn}<div className="upload__divider"><span>or</span></div>{uploadBtn}</>
+      )}
+    </div>
   );
 }

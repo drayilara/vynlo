@@ -16,9 +16,6 @@ interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  authModalOpen: boolean;
-  openAuthModal: () => void;
-  closeAuthModal: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -34,7 +31,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const supabase = useMemo(() => createClient(), []);
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -60,14 +56,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [supabase]);
 
-  const openAuthModal = useCallback(() => {
-    setAuthModalOpen(true);
-  }, []);
-
-  const closeAuthModal = useCallback(() => {
-    setAuthModalOpen(false);
-  }, []);
-
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     window.location.href = '/';
@@ -78,12 +66,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isAuthenticated: !!user,
       isLoading,
-      authModalOpen,
-      openAuthModal,
-      closeAuthModal,
       signOut,
     }),
-    [user, isLoading, authModalOpen, openAuthModal, closeAuthModal, signOut]
+    [user, isLoading, signOut]
   );
 
   return (

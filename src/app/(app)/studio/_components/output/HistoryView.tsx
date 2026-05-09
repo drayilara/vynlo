@@ -21,12 +21,15 @@ interface JobCardProps {
   onOpen: (item: Asset) => void;
   onUseAssetIn?: (asset: Asset, toolId: string) => void;
   onDeleteAsset?: (asset: Asset) => void;
+  onSaveAsActor?: (asset: Asset) => void;
+  onSaveAsSystemActor?: (asset: Asset) => void;
+  isAdmin?: boolean;
   selected: boolean;
   onToggle: (item: Asset, idx: number, e: React.MouseEvent) => void;
   selectMode: boolean;
 }
 
-function JobCard({ job, onDismiss, onOpen, onUseAssetIn, onDeleteAsset, selected, onToggle, selectMode }: JobCardProps) {
+function JobCard({ job, onDismiss, onOpen, onUseAssetIn, onDeleteAsset, onSaveAsActor, onSaveAsSystemActor, isAdmin, selected, onToggle, selectMode }: JobCardProps) {
   if (job.status === 'queued' || job.status === 'running') {
     return (
       <div className="history__item" style={{ overflow: 'hidden', lineHeight: 1 }}>
@@ -48,7 +51,15 @@ function JobCard({ job, onDismiss, onOpen, onUseAssetIn, onDeleteAsset, selected
         </div>
         <p className="history__failed-text">Generation failed</p>
         <div className="history__failed-actions">
-          <a className="history__failed-link" href="mailto:support@vynlo.com">Contact support</a>
+          <button
+            type="button"
+            className="history__failed-link"
+            onClick={() => {
+              const msg = `I encountered an error with a generation, please help me.\nHere is the context: ${JSON.stringify(job, null, 2)}`;
+              window.$crisp?.push(['do', 'chat:open']);
+              window.$crisp?.push(['do', 'message:send', ['text', msg]]);
+            }}
+          >Contact support</button>
           <button type="button" className="history__failed-dismiss" onClick={() => onDismiss?.(job.id)}>Dismiss</button>
         </div>
       </div>
@@ -74,6 +85,9 @@ function JobCard({ job, onDismiss, onOpen, onUseAssetIn, onDeleteAsset, selected
         onOpen={onOpen}
         onUseAssetIn={onUseAssetIn}
         onDeleteAsset={onDeleteAsset}
+        onSaveAsActor={onSaveAsActor}
+        onSaveAsSystemActor={onSaveAsSystemActor}
+        isAdmin={isAdmin}
         selected={selected}
         onToggle={onToggle}
         selectMode={selectMode}
@@ -99,6 +113,9 @@ interface HistoryViewProps {
   onOpen: (item: Asset) => void;
   onUseAssetIn?: (asset: Asset, toolId: string) => void;
   onDeleteAsset?: (asset: Asset) => void;
+  onSaveAsActor?: (asset: Asset) => void;
+  onSaveAsSystemActor?: (asset: Asset) => void;
+  isAdmin?: boolean;
   filters: Filters;
   // Project picker data — threaded to SelectionBar
   projects: import('@/app/(app)/studio/_lib/use-projects').ProjectSummary[];
@@ -107,7 +124,7 @@ interface HistoryViewProps {
   onCreateProject: (name: string, jobIds: string[], kinds: string[]) => void;
 }
 
-export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDismissJob, hasHistory, historyItems, hasMore, historyLoading, onLoadMore, onOpen, onUseAssetIn, onDeleteAsset, filters, projects, projectsLoading, onAddToProject, onCreateProject }: HistoryViewProps) {
+export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDismissJob, hasHistory, historyItems, hasMore, historyLoading, onLoadMore, onOpen, onUseAssetIn, onDeleteAsset, onSaveAsActor, onSaveAsSystemActor, isAdmin, filters, projects, projectsLoading, onAddToProject, onCreateProject }: HistoryViewProps) {
   const groups: HistoryGroup[] = React.useMemo(() => {
     if (!historyItems || historyItems.length === 0) return [];
     return [{ day: '', items: historyItems }];
@@ -229,7 +246,7 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
   }, [selected, clearSelection, flatItems]);
 
   // Show loading skeleton while initial fetch is in progress — prevents empty state flash
-  if (!showHistory && historyLoading) {
+  if (historyLoading) {
     return (
       <div className="history">
         {Array.from({ length: 8 }, (_, i) => (
@@ -247,19 +264,13 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
     );
   }
 
-  if (!showHistory) return <Empty media={media} />;
+  if (!showHistory) return <Empty />;
 
   const selectMode = selected.size > 0;
   const count = selected.size;
 
   return (
     <div className="fade-in" data-select-mode={selectMode}>
-      {hasHistory && (
-        <div className="history-tip" style={selectMode ? { visibility: 'hidden' } : undefined}>
-          <Icon name="lightbulb" />
-          <span>Drag any asset onto a tool&apos;s attachment (e.g. start frame) slot to use it.</span>
-        </div>
-      )}
       <AnimatePresence>
         {selectMode && (
           <SelectionBar
@@ -302,6 +313,9 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
                 onOpen={onOpen}
                 onUseAssetIn={onUseAssetIn}
                 onDeleteAsset={onDeleteAsset}
+                onSaveAsActor={onSaveAsActor}
+                onSaveAsSystemActor={onSaveAsSystemActor}
+                isAdmin={isAdmin}
                 selected={selected.has(entry.job.id)}
                 onToggle={toggle}
                 selectMode={selectMode}
@@ -317,6 +331,9 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
               onOpen={onOpen}
               onUseAssetIn={onUseAssetIn}
               onDeleteAsset={onDeleteAsset}
+              onSaveAsActor={onSaveAsActor}
+              onSaveAsSystemActor={onSaveAsSystemActor}
+              isAdmin={isAdmin}
               selected={selected.has(id)}
               onToggle={toggle}
               selectMode={selectMode}

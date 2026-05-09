@@ -52,18 +52,38 @@ export const updateSession = async (request: NextRequest) => {
     return supabaseResponse;
   }
 
-  // Protect workspace routes — unauthenticated users go to /home
-  if (!user && currentPath.startsWith("/workspace/")) {
-    return NextResponse.redirect(new URL("/home", request.url));
+  // Bare app routes that require authentication
+  const bareAppRoutes = ["/home", "/studio", "/uploads", "/projects"];
+  const isBareAppRoute = bareAppRoutes.some(
+    (r) => currentPath === r || currentPath.startsWith(r + "/")
+  );
+
+  if (!user) {
+    // Unauthenticated users: protect workspace routes and bare app routes
+    if (currentPath.startsWith("/workspace/") || isBareAppRoute) {
+      return NextResponse.redirect(new URL("/signup", request.url));
+    }
   }
 
   if (user) {
-    // Redirect bare app routes to workspace-prefixed versions
-    const bareAppRoutes = ["/home", "/studio", "/uploads", "/projects"];
-    const isBareAppRoute = bareAppRoutes.some(
-      (r) => currentPath === r || currentPath.startsWith(r + "/")
-    );
+    // Authenticated users on /signup or /signin — redirect to their workspace
+    if (currentPath === "/signup" || currentPath === "/signin") {
+      const { data: workspace } = await supabase
+        .from("workspaces")
+        .select("id")
+        .eq("created_by", user.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
+      if (workspace) {
+        return NextResponse.redirect(
+          new URL(`/workspace/${workspace.id}/home`, request.url)
+        );
+      }
+    }
+
+    // Redirect bare app routes to workspace-prefixed versions
     if (currentPath === "/" || isBareAppRoute) {
       const { data: workspace } = await supabase
         .from("workspaces")

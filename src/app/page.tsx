@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 
-const STUDIO_LINK = "/home";
+const STUDIO_LINK = "/signup";
 
 export default function Home() {
   const videoRef = useRef<HTMLVideoElement>(null);

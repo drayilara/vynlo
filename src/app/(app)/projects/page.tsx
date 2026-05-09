@@ -8,7 +8,7 @@ export default function ProjectsPage() {
   const [projectToOpen, setProjectToOpen] = useState<string | null>(null);
 
   return (
-    <MediaSection title="Projects" subtitle="Organize generations and uploads into campaigns.">
+    <MediaSection title="Projects">
       <ProjectsView initialOpenId={projectToOpen} onClear={() => setProjectToOpen(null)} />
     </MediaSection>
   );

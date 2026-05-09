@@ -21,7 +21,7 @@ export function useUploads() {
     getWorkspaceId().then(setWorkspaceId).catch(() => {});
   }, []);
 
-  const { data, isLoading } = useSWR(
+  const { data, isLoading, mutate } = useSWR(
     workspaceId ? ['uploads', workspaceId] : null,
     async ([, wsId]) => {
       const res = await fetch(`/api/uploads?workspace_id=${wsId}`);
@@ -32,5 +32,5 @@ export function useUploads() {
     { revalidateOnFocus: false, dedupingInterval: 60_000 },
   );
 
-  return { uploads: data ?? [], loading: isLoading };
+  return { uploads: data ?? [], loading: isLoading, mutate };
 }

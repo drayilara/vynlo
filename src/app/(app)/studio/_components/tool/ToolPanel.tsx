@@ -5,6 +5,7 @@ import {
   IMAGE_TOOLS,
   VIDEO_TOOLS,
 } from '@/app/(app)/studio/_lib/data';
+import { IoReturnUpBackSharp } from 'react-icons/io5';
 import { Icon } from '../ui/Icon';
 import { getCreditRate, getCreditCost, formatCreditLabel } from '@/app/(app)/studio/_lib/credit-config';
 import { ImageCreateForm } from './ImageCreateForm';
@@ -61,7 +62,7 @@ export function ToolPanel({
     const { mode, rate, surcharge } = getCreditRate(modelId, 'image.edit', { resolution: forms.remix.controls.resolution as string, quality: forms.remix.controls.quality as string });
     ctaCostLabel = formatCreditLabel(mode, rate * numGenerations, surcharge);
     ctaIcon = 'auto_awesome_mosaic';
-    formTitle = 'Remix';
+    formTitle = 'Edit image';
   } else if (!isImage && editTool === 'create' && forms.videoCreate) {
     const vc = forms.videoCreate;
     body = <VideoCreateForm state={vc} set={(p) => setForm('videoCreate', p)} />;
@@ -108,12 +109,10 @@ export function ToolPanel({
               onClick={() => setEditTool(null)}
               type="button"
             >
-              <Icon name="arrow_back" /> All tools
+              <IoReturnUpBackSharp size={16} /> Back
             </button>
             {formTitle && (
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700, color: 'var(--fg)', letterSpacing: '-0.02em', marginBottom: 4 }}>
-                {formTitle}
-              </div>
+              <div className="tool__form-title">{formTitle}</div>
             )}
           </>
         )}

@@ -18,7 +18,7 @@ export function Modal({ open, onOpenChange, children, width = 420 }: ModalProps)
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="vc-modal__overlay" />
-        <Dialog.Content className="vc-modal__content" style={{ maxWidth: width }}>
+        <Dialog.Content className="vc-modal__content" onClick={e => e.stopPropagation()} style={{ maxWidth: width }}>
           <Dialog.Close className="vc-modal__close" aria-label="Close">
             <Icon name="close" />
           </Dialog.Close>

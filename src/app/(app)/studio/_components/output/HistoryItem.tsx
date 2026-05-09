@@ -46,9 +46,12 @@ interface HistoryItemProps {
   selectMode?: boolean;
   onUseAssetIn?: (asset: Asset, toolId: string) => void;
   onDeleteAsset?: (asset: Asset) => void;
+  onSaveAsActor?: (asset: Asset) => void;
+  onSaveAsSystemActor?: (asset: Asset) => void;
+  isAdmin?: boolean;
 }
 
-export function HistoryItem({ item, idx = 0, onOpen, selected, onToggle, selectMode, onUseAssetIn, onDeleteAsset }: HistoryItemProps) {
+export function HistoryItem({ item, idx = 0, onOpen, selected, onToggle, selectMode, onUseAssetIn, onDeleteAsset, onSaveAsActor, onSaveAsSystemActor, isAdmin }: HistoryItemProps) {
   const isImage = item.kind === 'image';
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -122,7 +125,6 @@ export function HistoryItem({ item, idx = 0, onOpen, selected, onToggle, selectM
       }
       {!isImage && item.duration ? (
         <div className="history__meta">
-          <span>{item.model}</span>
           <span className="dur"><Icon name="play_arrow" filled style={{ fontSize: 11 }} />{item.duration}</span>
         </div>
       ) : null}
@@ -188,6 +190,20 @@ export function HistoryItem({ item, idx = 0, onOpen, selected, onToggle, selectM
                 <Icon name="download" />
                 <span className="asset-menu__label">Download</span>
               </DropdownMenu.Item>
+
+              {isImage && onSaveAsActor ? (
+                <DropdownMenu.Item className="asset-menu__item" onSelect={() => onSaveAsActor(item)}>
+                  <Icon name="person_add" />
+                  <span className="asset-menu__label">Save as actor</span>
+                </DropdownMenu.Item>
+              ) : null}
+
+              {isImage && isAdmin && onSaveAsSystemActor ? (
+                <DropdownMenu.Item className="asset-menu__item" onSelect={() => onSaveAsSystemActor(item)}>
+                  <Icon name="shield_person" />
+                  <span className="asset-menu__label">Save as system actor</span>
+                </DropdownMenu.Item>
+              ) : null}
 
               <DropdownMenu.Separator className="asset-menu__sep" />
 

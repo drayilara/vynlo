@@ -18,6 +18,7 @@ export interface ProjectItemRow {
   result_type: string;
   prompt: string | null;
   model_id: string | null;
+  credit_cost: number | null;
   job_created_at: string | null;
   created_at: string;
 }
@@ -86,7 +87,7 @@ export function useProjects() {
 // ── useProjectItems — items for a single project, pre-signed URLs ──
 
 export function useProjectItems(projectId: string | null) {
-  const { data, isLoading } = useSWR(
+  const { data, isLoading, mutate } = useSWR(
     projectId ? ['projectItems', projectId] : null,
     async ([, pid]) => {
       const res = await fetch(`/api/projects/${pid}`);
@@ -101,5 +102,6 @@ export function useProjectItems(projectId: string | null) {
     projectName: data?.project_name ?? '',
     items: data?.items ?? [],
     loading: isLoading,
+    mutate,
   };
 }

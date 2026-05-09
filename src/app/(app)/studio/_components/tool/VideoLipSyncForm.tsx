@@ -10,9 +10,16 @@ import {
   HEYGEN_RATIOS,
   HEYGEN_RESOLUTIONS,
 } from '@/app/(app)/studio/_lib/data';
+import { useActors } from '@/app/(app)/studio/_lib/use-actors';
 import { FieldLabel } from '../ui/FieldLabel';
 import { UploadZone } from '../ui/UploadZone';
 import { RichPicker } from '../ui/RichPicker';
+import dynamic from 'next/dynamic';
+
+const ActorPickerModal = dynamic(
+  () => import('../modal/ActorPickerModal').then(m => ({ default: m.ActorPickerModal })),
+  { ssr: false }
+);
 import { RatioDropdown } from '../ui/ControlRenderer';
 import { PromptModal } from '../ui/PromptModal';
 import { Icon } from '../ui/Icon';
@@ -63,6 +70,8 @@ function downloadAudio(url: string, mode: string) {
 export function VideoLipSyncForm({ state, set }: VideoLipSyncFormProps) {
   const [audioModalOpen, setAudioModalOpen] = useState(false);
   const [promptExpanded, setPromptExpanded] = useState(false);
+  const [actorPickerOpen, setActorPickerOpen] = useState(false);
+  const { systemActors, userActors, favoriteIds, toggleFavorite, uploadActor, deleteActor, renameActor } = useActors();
   const audioPlayer = useAudioPlayer(state.audioConfig?.audioUrl ?? null, state.audioConfig?.duration);
 
   const handleAudioConfirm = useCallback((config: AudioConfig) => {
@@ -87,8 +96,9 @@ export function VideoLipSyncForm({ state, set }: VideoLipSyncFormProps) {
           onClear={() => set({ actor: null })}
           slotId="ugc.actor"
           onAsset={(a) => set({ actor: a.src })}
-          label="Upload or pick an avatar"
+          label="Upload an avatar"
           contain
+          onBrowseActors={() => setActorPickerOpen(true)}
         />
       </div>
 
@@ -285,6 +295,19 @@ export function VideoLipSyncForm({ state, set }: VideoLipSyncFormProps) {
         initialScript={state.audioConfig?.script}
         maxAudioDuration={state.model === 'heygen' ? 600 : state.model === 'omnihuman1.5' ? 35 : 15}
         {...(state.model === 'heygen' ? HEYGEN_AUDIO_OVERRIDES : undefined)}
+      />
+
+      <ActorPickerModal
+        open={actorPickerOpen}
+        onOpenChange={setActorPickerOpen}
+        actors={systemActors}
+        userActors={userActors}
+        favoriteIds={favoriteIds}
+        onToggleFavorite={toggleFavorite}
+        onUploadActor={uploadActor}
+        onDeleteActor={deleteActor}
+        onRenameActor={renameActor}
+        onSelect={(actor) => set({ actor: actor.image_url })}
       />
     </>
   );

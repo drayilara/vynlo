@@ -54,7 +54,8 @@ export const PLANS: PlanDisplay[] = (() => {
     }
   }
 
-  return Array.from(grouped.values()) as PlanDisplay[]
+  return (Array.from(grouped.values()) as PlanDisplay[])
+    .sort((a, b) => b.monthly.price - a.monthly.price)
 })()
 
 // ─── Display-friendly pack data ─────────────────────────

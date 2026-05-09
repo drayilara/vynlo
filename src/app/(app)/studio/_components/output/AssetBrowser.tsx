@@ -34,7 +34,7 @@ export function AssetBrowser({ mode, onClose, onOpen, onUseAssetIn, filters }: A
 
   if (mode === 'uploads') {
     title = 'All uploads';
-    subtitle = 'Drag any asset onto a tool\u2019s attachment (e.g. start frame) slot to use it.';
+    subtitle = '';
     items = uploads.map(u => ({
       id: u.id, src: u.public_url, kind: u.type as 'image' | 'video', name: u.filename, origin: 'upload' as const,
     }));
@@ -51,7 +51,7 @@ export function AssetBrowser({ mode, onClose, onOpen, onUseAssetIn, filters }: A
   } else if (isProjectDetail) {
     title = capitalize(projectName || 'Project');
     subtitle = projectItems.length > 0
-      ? `${projectItems.length} assets \u00B7 Drag any asset onto a tool\u2019s attachment slot to use it.`
+      ? `${projectItems.length} assets`
       : '';
     items = projectItems.map(item => ({
       id: item.id,

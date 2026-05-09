@@ -15,9 +15,12 @@ interface AssetModalProps {
   onNavigate: (item: Asset) => void;
   onUseAssetIn?: (asset: Asset, toolId: string) => void;
   onDeleteAsset?: (asset: Asset) => void;
+  hidePrompt?: boolean;
+  hideDetails?: boolean;
+  primaryToolId?: string;
 }
 
-export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, onDeleteAsset }: AssetModalProps) {
+export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, onDeleteAsset, hidePrompt, hideDetails, primaryToolId }: AssetModalProps) {
   const idx = allItems.findIndex(x => x.id === item.id);
   const prev = idx > 0 ? allItems[idx - 1] : null;
   const next = idx < allItems.length - 1 ? allItems[idx + 1] : null;
@@ -99,55 +102,62 @@ export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, 
         </div>
 
         {/* Right rail -- metadata */}
-        <aside className="modal__rail">
+        <aside className="modal__rail" data-actions-top={hidePrompt && hideDetails || undefined}>
           <div className="modal__rail-body">
-            <div className="rail-section">
-              <div className="rail-section__head">
-                <Icon name="short_text" />
-                <span className="rail-section__title">Prompt</span>
-                {prompt && (
-                  <button
-                    className="rail-copy"
-                    type="button"
-                    title={copied ? 'Copied!' : 'Copy prompt'}
-                    onClick={handleCopy}
-                    style={copied ? { color: 'var(--accent)' } : undefined}
-                  >
-                    <Icon name={copied ? 'check' : 'content_copy'} /> {copied ? 'Copied' : 'Copy'}
-                  </button>
+            {!hidePrompt && (
+              <div className="rail-section">
+                <div className="rail-section__head">
+                  <Icon name="short_text" />
+                  <span className="rail-section__title">Prompt</span>
+                  {prompt && (
+                    <button
+                      className="rail-copy"
+                      type="button"
+                      title={copied ? 'Copied!' : 'Copy prompt'}
+                      onClick={handleCopy}
+                      style={copied ? { color: 'var(--accent)' } : undefined}
+                    >
+                      <Icon name={copied ? 'check' : 'content_copy'} /> {copied ? 'Copied' : 'Copy'}
+                    </button>
+                  )}
+                </div>
+                {prompt ? (
+                  <div className="rail-prompt">{prompt}</div>
+                ) : (
+                  <div className="rail-prompt" style={{ color: 'var(--muted)' }}>No prompt</div>
                 )}
               </div>
-              {prompt ? (
-                <div className="rail-prompt">{prompt}</div>
-              ) : (
-                <div className="rail-prompt" style={{ color: 'var(--muted)' }}>No prompt</div>
-              )}
-            </div>
+            )}
 
-            <div className="rail-section">
-              <div className="rail-section__head">
-                <Icon name="tune" />
-                <span className="rail-section__title">Details</span>
+            {!hideDetails && (
+              <div className="rail-section">
+                <div className="rail-section__head">
+                  <Icon name="tune" />
+                  <span className="rail-section__title">Details</span>
+                </div>
+                <dl className="rail-dl">
+                  <div><dt>Type</dt><dd>{isVideo ? 'Video' : 'Image'}</dd></div>
+                  <div><dt>Model</dt><dd>{item.model ? getModelDisplayName(item.model) : '—'}</dd></div>
+                  {isVideo && item.duration && <div><dt>Duration</dt><dd>{typeof item.duration === 'number' ? `${item.duration}s` : String(item.duration)}</dd></div>}
+                  <div><dt>Credits</dt><dd>{item.creditCost != null ? item.creditCost : '—'}</dd></div>
+                  <div><dt>Created</dt><dd>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—'}</dd></div>
+                </dl>
               </div>
-              <dl className="rail-dl">
-                <div><dt>Type</dt><dd>{isVideo ? 'Video' : 'Image'}</dd></div>
-                <div><dt>Model</dt><dd>{item.model ? getModelDisplayName(item.model) : '—'}</dd></div>
-                {isVideo && item.duration && <div><dt>Duration</dt><dd>{typeof item.duration === 'number' ? `${item.duration}s` : String(item.duration)}</dd></div>}
-                <div><dt>Credits</dt><dd>{item.creditCost != null ? item.creditCost : '—'}</dd></div>
-                <div><dt>Created</dt><dd>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—'}</dd></div>
-              </dl>
-            </div>
-
+            )}
 
           </div>
 
           <div className="modal__rail-actions">
-            {useInOptions.map((toolId) => {
+            {(primaryToolId
+              ? [primaryToolId, ...useInOptions.filter(t => t !== primaryToolId)]
+              : useInOptions
+            ).map((toolId) => {
               const route = USE_IN_TOOL_ROUTES[toolId];
+              const isPrimary = toolId === primaryToolId;
               return (
                 <button
                   key={toolId}
-                  className="rail-action"
+                  className={'rail-action' + (isPrimary ? ' rail-action--primary' : '')}
                   type="button"
                   onClick={() => { onUseAssetIn?.(item, toolId); onClose(); }}
                 >
@@ -155,7 +165,8 @@ export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, 
                 </button>
               );
             })}
-            <button className="rail-action rail-action--primary" type="button" onClick={() => downloadAsset(item)}><Icon name="download" /> Download</button>
+            {useInOptions.length > 0 && <div className="rail-actions__sep" />}
+            <button className={'rail-action rail-action--download' + (!primaryToolId ? ' rail-action--primary' : '')} type="button" onClick={() => downloadAsset(item)}><Icon name="download" /> Download</button>
             <button className="rail-action rail-action--danger" type="button" onClick={() => setPendingDelete(true)}><Icon name="delete" /> Delete</button>
           </div>
         </aside>
@@ -164,7 +175,11 @@ export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, 
           <ConfirmDeleteModal
             asset={item}
             onCancel={() => setPendingDelete(false)}
-            onConfirm={() => { setPendingDelete(false); onDeleteAsset?.(item); onClose(); }}
+            onConfirm={() => {
+              setPendingDelete(false);
+              onDeleteAsset?.(item);
+              onClose();
+            }}
           />
         )}
       </div>

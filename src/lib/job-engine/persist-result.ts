@@ -77,7 +77,7 @@ export async function persistResults(job: {
                 console.error(`[persist] upload failed for job ${job.id} result ${i}:`, error);
                 return null;
               }
-              return `${SUPABASE_URL}/storage/v1/object/results/${path}`;
+              return `${SUPABASE_URL}/storage/v1/object/public/results/${path}`;
             }),
           isVideo ? Promise.resolve(null) : generateImageCover(buffer),
         ]);

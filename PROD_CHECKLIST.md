@@ -26,10 +26,11 @@ Everything to knock off before deploying Vynlo to production.
 
 ## Polar
 
-- [ ] Create production webhook at `https://yourdomain.com/api/webhooks/polar`
-- [ ] Enable events: `subscription.created`, `subscription.active`, `subscription.updated`, `subscription.canceled`, `subscription.uncanceled`, `subscription.revoked`, `order.paid`
-- [ ] Verify product IDs in `src/lib/billing/config.ts` → `PLAN_MAP_PRODUCTION` and `PACK_MAP_PRODUCTION` match Polar dashboard
-- [ ] Verify trial pack product ID (`9968128e...`) exists with `trial: true`
+- [x] Create production webhook at `https://vynlo.ai/api/webhooks/polar`
+- [x] Enable events: `subscription.created`, `subscription.active`, `subscription.updated`, `subscription.canceled`, `subscription.uncanceled`, `subscription.revoked`, `order.paid`
+- [x] Verify product IDs in `src/lib/billing/config.ts` → `PLAN_MAP_PRODUCTION` and `PACK_MAP_PRODUCTION` match Polar dashboard
+- [x] Verify trial pack product ID (`9968128e...`) exists with `trial: true`
+- [ ] Complete Polar organization registration (KYC, payout details, tax info) to enable live payments
 
 ## Inngest
 
@@ -78,3 +79,6 @@ Everything to knock off before deploying Vynlo to production.
 - [ ] Complete a real subscription checkout end-to-end
 - [ ] Buy a credit pack → confirm credits added to wallet
 - [ ] Test webhook rejection: `curl -X POST https://yourdomain.com/api/webhooks/replicate -d '{}'` → should return 401
+
+## Money
+- Add money to open ai and anthropic platforms

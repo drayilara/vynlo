@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
-import { signStorageUrl } from '@/lib/supabase/sign-url';
+import { resolveResultUrl } from '@/lib/supabase/sign-url';
 
 export async function GET(
   req: NextRequest,
@@ -43,15 +43,13 @@ export async function GET(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  // Sign result URLs and cover URLs in parallel
-  const [urls, coverUrls] = await Promise.all([
-    job.result_urls?.length
-      ? Promise.all(job.result_urls.map((u: string) => signStorageUrl(u, service)))
-      : Promise.resolve([]),
-    coverUrlsRaw.length
-      ? Promise.all(coverUrlsRaw.map((u: string) => signStorageUrl(u, service)))
-      : Promise.resolve([]),
-  ]);
+  // Resolve result URLs and cover URLs to public format
+  const urls = job.result_urls?.length
+    ? job.result_urls.map((u: string) => resolveResultUrl(u))
+    : [];
+  const coverUrls = coverUrlsRaw.length
+    ? coverUrlsRaw.map((u: string) => resolveResultUrl(u))
+    : [];
 
   return NextResponse.json({
     urls: urls.filter(Boolean),

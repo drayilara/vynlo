@@ -1,24 +1,69 @@
 'use client';
 
+import { useState, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
+import capitalize from 'lodash-es/capitalize';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { getWorkspacePrefix } from '@/lib/workspace/utils';
+import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
+import { useStudioFormStore } from '@/lib/stores/studio-form-store';
+import { useHasAssets } from '@/app/(app)/studio/_lib/use-has-assets';
 import { HomeView } from '@/app/(app)/studio/_components/home/HomeView';
+import { ActivationModal } from '@/app/(app)/studio/_components/modal/ActivationModal';
 
 export default function HomePage() {
-  const { setMedia } = useStudio();
-  const { user, openAuthModal } = useAuth();
+  const { user } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const { setMedia } = useStudio();
+  const { hasAssets, loading } = useHasAssets();
+  const [activationOpen, setActivationOpen] = useState(false);
 
   const prefix = getWorkspacePrefix(pathname);
 
-  const handleMedia = (m: string) => {
-    if (!user) { openAuthModal(); return; }
-    setMedia(m);
-    router.push(`${prefix}/studio`);
-  };
+  const rawName =
+    user?.user_metadata?.preferred_name
+    || user?.user_metadata?.name?.split(' ')[0]
+    || user?.email
+    || '';
 
-  return <HomeView onMedia={handleMedia} />;
+  const displayName = capitalize(rawName);
+
+  const handleCreateFirstAd = useCallback(() => {
+    setActivationOpen(true);
+  }, []);
+
+  const navigateToStudio = useCallback((media: 'image' | 'video') => {
+    const { toolPerMedia, setTool } = useStudioFormStore.getState();
+    setMedia(media);
+    if (!toolPerMedia[media]) {
+      setTool(media, 'create');
+    }
+    router.push(`${prefix}/studio`);
+  }, [setMedia, router, prefix]);
+
+  const handleCreateImageAd = useCallback(() => navigateToStudio('image'), [navigateToStudio]);
+  const handleCreateVideoAd = useCallback(() => navigateToStudio('video'), [navigateToStudio]);
+
+  const handleActivationComplete = useCallback(() => {
+    router.push(`${prefix}/studio`);
+  }, [router, prefix]);
+
+  return (
+    <>
+      <HomeView
+        displayName={displayName}
+        hasAssets={hasAssets}
+        loading={loading}
+        onCreateFirstAd={handleCreateFirstAd}
+        onCreateImageAd={handleCreateImageAd}
+        onCreateVideoAd={handleCreateVideoAd}
+      />
+      <ActivationModal
+        open={activationOpen}
+        onOpenChange={setActivationOpen}
+        onComplete={handleActivationComplete}
+      />
+    </>
+  );
 }

@@ -247,9 +247,13 @@ const PAGE_SIZE = 15;
 
 export function useJobHistory() {
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [wsReady, setWsReady] = useState(false);
 
   useEffect(() => {
-    getWorkspaceId().then(setWorkspaceId).catch(() => {});
+    getWorkspaceId()
+      .then(setWorkspaceId)
+      .catch(() => {})
+      .finally(() => setWsReady(true));
   }, []);
 
   const getKey = (pageIndex: number, prevData: JobRow[] | null) => {
@@ -286,7 +290,7 @@ export function useJobHistory() {
 
   const history = useMemo(() => data?.flat() ?? [], [data]);
   const hasMore = data ? (data[data.length - 1]?.length ?? 0) === PAGE_SIZE : false;
-  const loading = isLoading;
+  const loading = isLoading || !wsReady;
 
   const loadMore = useCallback(() => {
     if (!isValidating) setSize(s => s + 1);

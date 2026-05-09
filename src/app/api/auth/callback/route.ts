@@ -20,13 +20,13 @@ export async function GET(request: Request) {
       await supabase.auth.exchangeCodeForSession(code);
     } catch (e) {
       console.error("[auth/callback] exchangeCodeForSession error", e);
-      return NextResponse.redirect(`${origin}/studio?auth_error=exchange_failed`);
+      return NextResponse.redirect(`${origin}/signin?auth_error=exchange_failed`);
     }
   } else if (token_hash && type) {
     // Magic link flow — validate type and verify the OTP token
     if (!VALID_OTP_TYPES.includes(type as OtpType)) {
       console.error("[auth/callback] invalid OTP type:", type);
-      return NextResponse.redirect(`${origin}/studio?auth_error=invalid_type`);
+      return NextResponse.redirect(`${origin}/signin?auth_error=invalid_type`);
     }
 
     const { error } = await supabase.auth.verifyOtp({
@@ -36,12 +36,12 @@ export async function GET(request: Request) {
 
     if (error) {
       console.error("[auth/callback] verifyOtp error", error);
-      return NextResponse.redirect(`${origin}/studio?auth_error=verify_failed`);
+      return NextResponse.redirect(`${origin}/signin?auth_error=verify_failed`);
     }
   } else {
     // Neither code nor token_hash — invalid callback
     console.error("[auth/callback] missing code or token_hash");
-    return NextResponse.redirect(`${origin}/studio?auth_error=invalid_callback`);
+    return NextResponse.redirect(`${origin}/signin?auth_error=invalid_callback`);
   }
 
   // Ensure user has a workspace (creates one if they're a new owner)
@@ -61,9 +61,9 @@ export async function GET(request: Request) {
     }
   } catch (e) {
     console.error("[auth/callback] workspace provisioning error", e);
-    return NextResponse.redirect(`${origin}/studio?auth_error=workspace_failed`);
+    return NextResponse.redirect(`${origin}/signin?auth_error=workspace_failed`);
   }
 
   // Fallback — auth succeeded but no user found (shouldn't happen)
-  return NextResponse.redirect(`${origin}/studio`);
+  return NextResponse.redirect(`${origin}/signin`);
 }

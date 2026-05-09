@@ -49,16 +49,19 @@ interface SelectionBarProps {
   isolated: boolean;
   onClear: () => void;
   onDownload: () => void;
-  onAddToProject: (projectId: string) => void;
-  onCreateProject: (name: string) => void;
-  projects: ProjectSummary[];
+  onAddToProject?: (projectId: string) => void;
+  onCreateProject?: (name: string) => void;
+  projects?: ProjectSummary[];
   projectsLoading?: boolean;
   onDelete: () => void;
   onDeselectAll: () => void;
   onToggleIsolate: () => void;
+  showProjectActions?: boolean;
+  deletePrimary?: boolean;
+  projectLabel?: string;
 }
 
-export function SelectionBar({ count, isolated, onClear, onDownload, onAddToProject, onCreateProject, projects, projectsLoading, onDelete, onDeselectAll, onToggleIsolate }: SelectionBarProps) {
+export function SelectionBar({ count, isolated, onClear, onDownload, onAddToProject, onCreateProject, projects = [], projectsLoading, onDelete, onDeselectAll, onToggleIsolate, showProjectActions = true, deletePrimary, projectLabel = 'Add to project' }: SelectionBarProps) {
   const label = count === 1 ? '1 asset selected' : `${count} assets selected`;
   const deleteLabel = count === 1 ? 'Delete asset' : `Delete ${count} assets`;
   const [pos, setPos] = React.useState<{ bottom: number; left: number }>({ bottom: 24, left: 0 });
@@ -75,9 +78,9 @@ export function SelectionBar({ count, isolated, onClear, onDownload, onAddToProj
   const [pickerQuery, setPickerQuery] = React.useState('');
   const [createModalOpen, setCreateModalOpen] = React.useState(false);
 
-  // Center within the .output pane
+  // Center within the .output pane (or .media-section on uploads page)
   React.useLayoutEffect(() => {
-    const pane = document.querySelector('.output');
+    const pane = document.querySelector('.output') || document.querySelector('.media-section');
     if (!pane) return;
     const update = () => {
       const r = pane.getBoundingClientRect();
@@ -122,14 +125,14 @@ export function SelectionBar({ count, isolated, onClear, onDownload, onAddToProj
   const handlePickProject = (projectId: string) => {
     setPickerOpen(false);
     setPickerQuery('');
-    onAddToProject(projectId);
+    onAddToProject?.(projectId);
   };
 
   const handleCreateConfirm = (name: string) => {
     setCreateModalOpen(false);
     setPickerOpen(false);
     setPickerQuery('');
-    onCreateProject(name);
+    onCreateProject?.(name);
   };
 
   const filtered = projects.filter(p =>
@@ -162,83 +165,91 @@ export function SelectionBar({ count, isolated, onClear, onDownload, onAddToProj
         </button>
 
         {/* Add to project — with inline picker */}
-        <div className="selection-bar__project-wrap">
-          <button
-            ref={pickerBtnRef}
-            type="button"
-            className="selection-bar__primary"
-            onClick={() => { setPickerOpen(v => !v); setPickerQuery(''); }}
-            data-active={pickerOpen || undefined}
-          >
-            <Icon name="create_new_folder" /> <span>Add to project</span>
-          </button>
-          {pickerOpen && (
-            <div className="selection-bar__menu selection-bar__menu--picker" ref={pickerRef} role="menu">
-              <div className="selection-bar__picker-label">Save to project</div>
-              <div style={{ padding: '0 8px 6px' }}>
-                <input
-                  autoFocus
-                  placeholder="Search projects…"
-                  value={pickerQuery}
-                  onChange={e => setPickerQuery(e.target.value)}
-                  className="selection-bar__picker-input"
-                />
+        {showProjectActions && (
+          <div className="selection-bar__project-wrap">
+            <button
+              ref={pickerBtnRef}
+              type="button"
+              className="selection-bar__primary"
+              onClick={() => { setPickerOpen(v => !v); setPickerQuery(''); }}
+              data-active={pickerOpen || undefined}
+            >
+              <Icon name="create_new_folder" /> <span>{projectLabel}</span>
+            </button>
+            {pickerOpen && (
+              <div className="selection-bar__menu selection-bar__menu--picker" ref={pickerRef} role="menu">
+                <div className="selection-bar__picker-label">Save to project</div>
+                <div style={{ padding: '0 8px 6px' }}>
+                  <input
+                    autoFocus
+                    placeholder="Search projects…"
+                    value={pickerQuery}
+                    onChange={e => setPickerQuery(e.target.value)}
+                    className="selection-bar__picker-input"
+                  />
+                </div>
+                <div style={{ maxHeight: 200, overflowY: 'auto' }}>
+                  {projectsLoading && (
+                    <div className="selection-bar__picker-empty">Loading…</div>
+                  )}
+                  {!projectsLoading && projects.length === 0 && (
+                    <div className="selection-bar__picker-empty">No projects yet</div>
+                  )}
+                  {!projectsLoading && filtered.length === 0 && projects.length > 0 && (
+                    <div className="selection-bar__picker-empty">No matching projects</div>
+                  )}
+                  {filtered.map(p => (
+                    <button key={p.project_id} type="button" className="selection-bar__menu-item" onClick={() => handlePickProject(p.project_id)} role="menuitem">
+                      <Icon name="folder" />
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flex: 1, textAlign: 'left' }}>
+                        <span style={{ fontSize: 13, fontWeight: 600 }}>{p.project_name}</span>
+                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>{p.count} assets</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+                <div className="selection-bar__picker-sep" />
+                <button type="button" className="selection-bar__menu-item" onClick={() => setCreateModalOpen(true)} role="menuitem">
+                  <Icon name="add" />
+                  <span>Create new project</span>
+                </button>
               </div>
-              <div style={{ maxHeight: 200, overflowY: 'auto' }}>
-                {projectsLoading && (
-                  <div className="selection-bar__picker-empty">Loading…</div>
-                )}
-                {!projectsLoading && projects.length === 0 && (
-                  <div className="selection-bar__picker-empty">No projects yet</div>
-                )}
-                {!projectsLoading && filtered.length === 0 && projects.length > 0 && (
-                  <div className="selection-bar__picker-empty">No matching projects</div>
-                )}
-                {filtered.map(p => (
-                  <button key={p.project_id} type="button" className="selection-bar__menu-item" onClick={() => handlePickProject(p.project_id)} role="menuitem">
-                    <Icon name="folder" />
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flex: 1, textAlign: 'left' }}>
-                      <span style={{ fontSize: 13, fontWeight: 600 }}>{p.project_name}</span>
-                      <span style={{ fontSize: 11, color: 'var(--muted)' }}>{p.count} assets</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-              <div className="selection-bar__picker-sep" />
-              <button type="button" className="selection-bar__menu-item" onClick={() => setCreateModalOpen(true)} role="menuitem">
-                <Icon name="add" />
-                <span>Create new project</span>
-              </button>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
-        {/* Overflow menu */}
-        <div className="selection-bar__more-wrap">
-          <button
-            ref={moreRef}
-            type="button"
-            className="selection-bar__icon-btn"
-            onClick={() => setMenuOpen(v => !v)}
-            title="More actions"
-            data-active={menuOpen || undefined}
-          >
-            <Icon name="more_horiz" />
+        {/* Delete — inline when primary, otherwise in overflow menu */}
+        {deletePrimary ? (
+          <button type="button" className="selection-bar__icon-btn selection-bar__icon-btn--danger" onClick={handleDeleteClick} title={deleteLabel}>
+            <Icon name="delete" />
           </button>
-          {menuOpen && (
-            <div className="selection-bar__menu" ref={menuRef} role="menu">
-              <button
-                type="button"
-                className="selection-bar__menu-item selection-bar__menu-item--danger"
-                onClick={handleDeleteClick}
-                role="menuitem"
-              >
-                <Icon name="delete" />
-                <span>{deleteLabel}</span>
-              </button>
-            </div>
-          )}
-        </div>
+        ) : (
+          <div className="selection-bar__more-wrap">
+            <button
+              ref={moreRef}
+              type="button"
+              className="selection-bar__icon-btn"
+              onClick={() => setMenuOpen(v => !v)}
+              title="More actions"
+              data-active={menuOpen || undefined}
+            >
+              <Icon name="more_horiz" />
+            </button>
+            {menuOpen && (
+              <div className="selection-bar__menu" ref={menuRef} role="menu">
+                <button
+                  type="button"
+                  className="selection-bar__menu-item selection-bar__menu-item--danger"
+                  onClick={handleDeleteClick}
+                  role="menuitem"
+                >
+                  <Icon name="delete" />
+                  <span>{deleteLabel}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Deselect all */}
         <button type="button" className="selection-bar__deselect" onClick={onDeselectAll}>

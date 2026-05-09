@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 
-const MAX_SIZE = 20 * 1024 * 1024; // 20MB
+const MAX_SIZE = 50 * 1024 * 1024; // 50MB
 const FETCH_TIMEOUT = 30_000; // 30s
 
 const ALLOWED_TYPES: Record<string, string[]> = {

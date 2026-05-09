@@ -59,10 +59,14 @@ interface StudioFormStore {
   toolPerMedia: Record<string, string | null>;
   forms: FormsState;
   toolW: number;
+  /** Ephemeral event — not persisted, lives only in memory */
+  pendingEvent: string | null;
   setTool: (media: string, tool: string | null) => void;
   patchForm: (key: string, patch: Record<string, unknown>) => void;
   setForms: (forms: FormsState) => void;
   setToolW: (w: number) => void;
+  emitEvent: (event: string) => void;
+  clearEvent: () => void;
   loadFromDb: (userId: string) => Promise<void>;
 }
 
@@ -105,7 +109,8 @@ export const useStudioFormStore = create<StudioFormStore>()(
     (set, get) => ({
       toolPerMedia: { image: null, video: null },
       forms: FORM_DEFAULTS,
-      toolW: 380,
+      toolW: 420,
+      pendingEvent: null,
 
       setTool: (media, tool) => {
         set(s => ({ toolPerMedia: { ...s.toolPerMedia, [media]: tool } }));
@@ -132,6 +137,9 @@ export const useStudioFormStore = create<StudioFormStore>()(
         if (_syncUserId) scheduleDatabaseSync(_syncUserId);
       },
 
+      emitEvent: (event) => set({ pendingEvent: event }),
+      clearEvent: () => set({ pendingEvent: null }),
+
       loadFromDb: async (userId: string) => {
         try {
           const supabase = createClient();
@@ -146,7 +154,7 @@ export const useStudioFormStore = create<StudioFormStore>()(
           set({
             toolPerMedia: validateToolPerMedia(data.tool_per_media as Record<string, string | null> | null),
             forms: mergeFormsWithDefaults(data.forms as Record<string, Record<string, unknown>> ?? {}),
-            toolW: typeof data.tool_w === 'number' ? data.tool_w : 380,
+            toolW: typeof data.tool_w === 'number' ? data.tool_w : 420,
           });
         } catch { /* silent */ }
       },
@@ -154,6 +162,12 @@ export const useStudioFormStore = create<StudioFormStore>()(
     {
       name: 'vynlo-studio-forms',
       version: 1,
+
+      partialize: (state) => ({
+        toolPerMedia: state.toolPerMedia,
+        forms: state.forms,
+        toolW: state.toolW,
+      }),
 
       migrate(persisted, version) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -222,7 +236,7 @@ export const useStudioFormStore = create<StudioFormStore>()(
               useStudioFormStore.setState({
                 toolPerMedia: tpm,
                 forms,
-                toolW: typeof old.toolW === 'number' ? old.toolW : 380,
+                toolW: typeof old.toolW === 'number' ? old.toolW : 420,
               });
             }
           } catch { /* noop */ }

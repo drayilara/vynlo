@@ -36,13 +36,13 @@ export const MEDIA_TABS: MediaTab[] = [
 ];
 
 export const IMAGE_TOOLS: ToolItem[] = [
-  { id: 'create',  icon: 'auto_awesome',            title: 'Create image',   heading: 'Create from scratch',  desc: 'Describe what you want — an avatar, product shot, or scene — and AI generates it.' },
-  { id: 'remix',   icon: 'auto_awesome_mosaic',     title: 'Remix',          heading: 'Edit your image',      desc: 'Start with a photo you already have — make an avatar hold your product, and more.' },
+  { id: 'create',  icon: 'auto_awesome',            title: 'Create image',   heading: 'Create from scratch',  desc: 'Turn ideas into AI-generated images.' },
+  { id: 'remix',   icon: 'auto_awesome_mosaic',     title: 'Remix',          heading: 'Edit your image',      desc: 'Reimagine existing photos with AI.' },
 ];
 
 export const VIDEO_TOOLS: ToolItem[] = [
-  { id: 'create',   icon: 'videocam',           title: 'Create video',   heading: 'Generate a video',     desc: 'Write a prompt, add an image, or both.' },
-  { id: 'lipsync',  icon: 'record_voice_over',  title: 'Lip sync',       heading: 'Sync lips to audio',   desc: 'Sync an actor to any voice or audio.' },
+  { id: 'create',   icon: 'videocam',           title: 'Create video',   heading: 'Generate a video',     desc: 'Create videos with audio.' },
+  { id: 'lipsync',  icon: 'record_voice_over',  title: 'Lip sync',       heading: 'Lip sync videos',      desc: 'Sync lips to voice or audio.' },
 ];
 
 export const MODELS_IMAGE: ModelOption[] = [
@@ -137,4 +137,5 @@ export const POPULAR_VOICES: VoiceOption[] = [
   { id: 'v-jessica',  name: 'Jessica',  gender: 'female', age: 'middle', accent: 'American',  category: 'popular' },
   { id: 'v-thomas',   name: 'Thomas',   gender: 'male',   age: 'middle', accent: 'American',  category: 'popular' },
 ];
+
 

@@ -1,0 +1,2793 @@
+# Vynlo billing architecture
+
+## Requisites & caveats
+
+### Credit system
+- 1 credit = $0.10 internal unit
+- Monthly plans: `price ÷ 0.10 × 0.80` (user gets 80%, 20% to margin)
+- Annual plans: `price ÷ 0.10 × 1.00` (user gets full credits — upfront cash offsets)
+- Credits live in `wallets.balance` — single source of truth for spendable credits
+- **Credits are NEVER zeroed — under any circumstance, including revocation**
+
+### Generation gating model
+- Users always retain access to the platform and their generated assets
+- **The only thing blocked is generation** — creating new assets
+- Generation requires two conditions to both be true:
+  1. `hasBillingAccess` — valid billing relationship exists
+  2. `hasSufficientCredits` — wallet has enough credits for the specific job
+- When either condition is false → user sees a **dismissable modal**, never a redirect
+- The modal content differs depending on which condition failed
+
+### hasBillingAccess — valid billing states
+```
+active sub   : status = active    ✓
+active sub   : status = past_due  ✓  (Polar retrying, grace period)
+active sub   : status = canceled  ✓  (access until current_period_end)
+active trial : trial.status = active ✓
+──────────────────────────────────────
+revoked sub  : status = revoked   ✗
+locked trial : trial.status = locked ✗
+no history   :                    ✗
+```
+
+### hasSufficientCredits — job-based check
+- Every generation job has a known `creditCost` before it runs
+- `getEffectiveBalance()` must be >= `creditCost`
+- Effective balance = `wallets.balance` + trial credits (if `trial.status = active`)
+- Locked trial credits do NOT count toward effective balance
+
+### Generation gate outcomes
+| hasBillingAccess | hasSufficientCredits | Outcome |
+|-----------------|---------------------|---------|
+| true | true | Generation proceeds |
+| true | false | Modal: "Not enough credits" — upsell packs |
+| false (revoked/no sub) | any | Modal: "Subscription required" — show pricing |
+| false (trial locked) | any | Modal: "Trial ended" — show pricing both intervals |
+
+### Plans
+
+| Plan | Monthly price | Monthly credits | Yearly price | Yearly credits |
+|------|-------------|----------------|-------------|----------------|
+| Starter | $25/mo | 200 | $240/yr | 3,000 |
+| Creator | $45/mo | 360 | $432/yr | 5,400 |
+| Brand | $100/mo | 800 | $960/yr | 12,000 |
+| Agency | $299/mo | 2,400 | $2,870/yr | 35,880 |
+
+### Credit packs
+
+| Pack | Credits | Price | Requires active sub |
+|------|---------|-------|-------------------|
+| Starter Pack | 100 | $12 | yes |
+| Creator Pack | 180 | $21 | yes |
+| Brand Pack | 400 | $44 | yes |
+| Agency Pack | 1,200 | $132 | yes |
+| Mega Pack | 2,400 | $252 | yes |
+| Trial Pack | 50 | $5 | no — one-time only |
+
+### Subscription rules
+- One active subscription per workspace at a time
+- **No interval switching via plan change** — monthly and yearly are separate products
+- To switch intervals: cancel in-app intentionally, then resubscribe on new interval
+- Cancellation: generation continues until `current_period_end`
+- Same-interval upgrade: **full charge on Polar, full credit grant** — no proration, no delta
+- Same-interval downgrade: `next_period` — new plan at renewal, no credits issued now
+- Past due: generation continues while Polar retries — Polar sends payment failure emails
+- Revoked: generation blocked, **credits untouched**, platform + assets retained
+- Revoked subs are archived when a new active sub is created for the same workspace
+
+### Subscription status lifecycle
+```
+active → past_due → active        (retry succeeded)
+                  → revoked       (all retries exhausted)
+                       → archived (once new subscription.created fires)
+active → canceled                 (generation continues until period_end)
+```
+
+### Pack rules
+- Packs add directly to `wallets.balance`
+- Pack credits never expire and are never zeroed
+- Packs require an active subscription — orphaned orders are flagged in billing_events
+- One trial pack per workspace ever
+
+### Trial pack rules
+- 50 credits, $5, no subscription required
+- Credits live in `trial_credits` table, NOT `wallets.balance`
+- Status flow: `active` → `locked` (T+48hr, no sub) → `redeemed` (on subscription)
+- `active`: counts toward `hasBillingAccess` + `getEffectiveBalance`
+- `locked`: neither — generation blocked, credits preserved
+- `redeemed`: credits merged into `wallets.balance` on `subscription.created`
+- Both `active` and `locked` trials redeem on subscription — user never loses them
+
+### Page + surface model
+- `/activate` — single-use marketing page, first-ever interaction only
+  - Shown when `getBillingState` returns `{ type: 'none' }`
+  - Two paths: pick a plan, or start with $5 trial pack
+  - After activation, user never returns here
+- Billing modal — all post-activation billing management
+- Generation-blocked modal — dismissable, two variants
+- **ActivationPendingModal** — shown after Polar checkout redirect, polls until active
+
+### Modal inventory
+Four modals total. Cancel confirmation is internal state inside ManagePlanModal.
+
+```
+ActivationPendingModal  shown after Polar checkout success redirect
+                        polls getBillingState() every 3s until active
+                        auto-dismisses on activation
+                        times out at 2 min → shows support message
+
+BuyCreditsModal         standalone (from billing settings) or contextual
+                        shortfall prop pre-selects the smallest covering pack
+
+PlanSelectionModal      post-billing-history only, never for first-time users
+                        context='resubscribe'  revoked sub
+                        context='trial_ended'  trial locked, credits waiting
+
+ManagePlanModal         active | past_due | canceled subs
+                        two internal views: 'overview' | 'cancel_confirm'
+                        overview:       current plan, "Change plan" → Polar portal
+                        cancel_confirm: "Access until X", confirm/back
+```
+
+### Modal routing
+```
+getBillingState()     surface
+─────────────────────────────────────────────────────────
+none                  redirect to /activate
+trial_active          no modal, generation works
+active                ManagePlanModal
+past_due              ManagePlanModal (past_due banner)
+canceled              ManagePlanModal ("access until X" banner)
+revoked               PlanSelectionModal context='resubscribe'
+trial_locked          PlanSelectionModal context='trial_ended'
+
+canGenerate()         contextual modal
+─────────────────────────────────────────────────────────
+allowed               generate, no modal
+insufficient_credits  BuyCreditsModal shortfall=N
+no_access             PlanSelectionModal (context from billingState)
+trial_locked          PlanSelectionModal context='trial_ended'
+
+Polar checkout return
+─────────────────────────────────────────────────────────
+?paid=true            ActivationPendingModal until state resolves
+```
+
+### Interval switching flow
+```
+User clicks "Cancel plan" in ManagePlanModal
+  → cancel_confirm view shown inline (back button available)
+  → confirm → POST /api/billing/cancel
+  → status = canceled (optimistic local + webhook confirms)
+  → ManagePlanModal closes, billing state refreshes
+  → user sees pricing grid to resubscribe on new interval
+```
+
+---
+
+## Polar product map
+
+```typescript
+const PLAN_MAP: Record<string, {
+  plan: 'starter' | 'creator' | 'brand' | 'agency'
+  interval: 'monthly' | 'yearly'
+  rank: number
+  credits: number
+}> = {
+  'polar_prod_starter_mo':  { plan: 'starter', interval: 'monthly', rank: 1, credits: 200   },
+  'polar_prod_starter_yr':  { plan: 'starter', interval: 'yearly',  rank: 1, credits: 3000  },
+  'polar_prod_creator_mo':  { plan: 'creator', interval: 'monthly', rank: 2, credits: 360   },
+  'polar_prod_creator_yr':  { plan: 'creator', interval: 'yearly',  rank: 2, credits: 5400  },
+  'polar_prod_brand_mo':    { plan: 'brand',   interval: 'monthly', rank: 3, credits: 800   },
+  'polar_prod_brand_yr':    { plan: 'brand',   interval: 'yearly',  rank: 3, credits: 12000 },
+  'polar_prod_agency_mo':   { plan: 'agency',  interval: 'monthly', rank: 4, credits: 2400  },
+  'polar_prod_agency_yr':   { plan: 'agency',  interval: 'yearly',  rank: 4, credits: 35880 },
+}
+
+const PACK_MAP: Record<string, { credits: number; trial?: boolean }> = {
+  'polar_prod_starter_pack': { credits: 100  },
+  'polar_prod_creator_pack': { credits: 180  },
+  'polar_prod_brand_pack':   { credits: 400  },
+  'polar_prod_agency_pack':  { credits: 1200 },
+  'polar_prod_mega_pack':    { credits: 2400 },
+  'polar_prod_trial_pack':   { credits: 50, trial: true },
+}
+```
+
+---
+
+## Database tables
+
+```sql
+-- existing, unchanged
+create table wallets (
+  workspace_id  uuid primary key references workspaces(id),
+  balance       int  not null default 0,
+  reserved      int  not null default 0,
+  updated_at    timestamptz not null default now()
+);
+
+-- subscriptions
+create table subscriptions (
+  id                     uuid primary key default gen_random_uuid(),
+  workspace_id           uuid references workspaces(id),
+  polar_subscription_id  text unique not null,
+  polar_product_id       text not null,
+  plan                   text not null,
+  interval               text not null check (interval in ('monthly', 'yearly')),
+  status                 text not null check (status in ('active','canceled','past_due','revoked','archived')),
+  current_period_end     timestamptz not null,
+  pending_update         jsonb,
+  created_at             timestamptz not null default now(),
+  updated_at             timestamptz not null default now()
+);
+
+-- orders (packs + trial)
+create table orders (
+  id              uuid primary key default gen_random_uuid(),
+  workspace_id    uuid references workspaces(id),
+  polar_order_id  text unique not null,
+  product_id      text not null,
+  credits         int  not null,
+  type            text not null check (type in ('pack_purchase','trial_pack')),
+  created_at      timestamptz not null default now()
+);
+
+-- trial credits (separate table, never touches wallets directly)
+create table trial_credits (
+  workspace_id  uuid primary key references workspaces(id),
+  credits       int  not null default 50,
+  status        text not null default 'active' check (status in ('active','locked','redeemed')),
+  expires_at    timestamptz not null,
+  redeemed_at   timestamptz,
+  created_at    timestamptz not null default now()
+);
+
+-- billing event log (idempotency + audit)
+create table billing_events (
+  id              uuid primary key default gen_random_uuid(),
+  polar_event_id  text unique not null,
+  event_type      text not null,
+  status          text not null default 'pending'
+                  check (status in ('pending','processing','processed','failed')),
+  payload         jsonb not null,   -- full Polar event stored at insert
+  error           text,
+  created_at      timestamptz not null default now(),
+  processed_at    timestamptz
+);
+```
+
+---
+
+## Event processing architecture
+
+### Inngest setup
+
+**1. Connect Vercel to Inngest**
+- Create account at inngest.com
+- Go to Integrations → Connect Vercel
+- Select the `vynlo` project
+- Leave the route path blank (default `/api/inngest` is correct)
+- Click "Save configuration"
+
+**2. Install the SDK**
+```bash
+npm install inngest
+```
+
+**3. Add environment variables**
+
+In Vercel project settings and locally in `.env.local`:
+```bash
+INNGEST_EVENT_KEY=       # Inngest dashboard → Manage → API Keys
+INNGEST_SIGNING_KEY=     # Inngest dashboard → Manage → API Keys
+```
+
+**4. Deploy to Vercel**
+
+Inngest auto-discovers `/api/inngest` after deploy and syncs your functions.
+`processBillingEvent` will appear in the Inngest dashboard under Functions.
+
+**5. Test locally**
+```bash
+npx inngest-cli@latest dev
+```
+Runs a local Inngest server at `http://localhost:8288`. Events sent from your
+local Next.js app appear and execute in real time.
+
+---
+
+### Overview
+Billing events are processed via **Inngest** — push-based, near-instant delivery.
+No cron needed for billing event processing. Trial credit locking runs
+as an Inngest scheduled function (every 30 min).
+
+```
+Polar sends webhook
+  → POST /api/webhooks/polar
+  → verify signature → return 200 immediately
+  → INSERT into billing_events (status=pending, payload=fullEvent)
+  → inngest.send('billing/polar.webhook')   ← triggers in milliseconds
+
+Inngest delivers to /api/inngest
+  → processBillingEvent function runs       ← within seconds
+  → step: fetch record
+  → step: claim (pending → processing)
+  → step: handleEvent
+  → step: mark processed
+  → done in <5s typically
+
+Typical latency: 2–5 seconds after webhook lands
+
+Trial credit locking runs separately via Vercel cron every 30 min — not Inngest.
+```
+
+### Inngest client
+
+```typescript
+// lib/inngest.ts
+
+import { Inngest } from 'inngest'
+
+export const inngest = new Inngest({ id: 'vynlo' })
+```
+
+### Inngest serve route
+
+```typescript
+// app/api/inngest/route.ts
+// Inngest calls this to deliver events to your functions
+
+import { serve }               from 'inngest/next'
+import { inngest }             from '@/lib/inngest'
+import { processBillingEvent } from '@/inngest/functions/process-billing-event'
+
+export const { GET, POST, PUT } = serve({
+  client:    inngest,
+  functions: [processBillingEvent],
+})
+```
+
+### Inngest function: process-billing-event
+
+```typescript
+// inngest/functions/process-billing-event.ts
+
+import { inngest }      from '@/lib/inngest'
+import { handleEvent }  from '@/lib/billing/handler'
+
+export const processBillingEvent = inngest.createFunction(
+  {
+    id:      'process-billing-event',
+    retries: 3,
+  },
+  { event: 'billing/polar.webhook' },
+
+  async ({ event, step }) => {
+
+    const record = await step.run('fetch-billing-event', async () => {
+      const { data } = await db
+        .from('billing_events')
+        .select('*')
+        .eq('polar_event_id', event.data.polarEventId)
+        .single()
+      if (!data) throw new Error(`billing event not found: ${event.data.polarEventId}`)
+      return data
+    })
+
+    if (record.status === 'processed') return { skipped: true }
+
+    await step.run('claim-event', async () => {
+      const { data: claimed } = await db
+        .from('billing_events')
+        .update({ status: 'processing' })
+        .eq('polar_event_id', event.data.polarEventId)
+        .eq('status', 'pending')
+        .select('id')
+        .single()
+      if (!claimed) throw new Error('already claimed')
+    })
+
+    await step.run('handle-event', async () => {
+      await handleEvent(record.payload as PolarEvent)
+    })
+
+    await step.run('mark-processed', async () => {
+      await db.from('billing_events')
+        .update({ status: 'processed', processed_at: new Date().toISOString() })
+        .eq('polar_event_id', event.data.polarEventId)
+    })
+
+    return { processed: true }
+  }
+)
+```
+
+`step.run` scopes retries per step — if `handle-event` throws, Inngest retries
+from that step only. Previous steps do not re-run.
+
+
+### Failed event handling
+Failed events stay as `failed` in `billing_events` for manual inspection.
+Inngest retries up to 3 times with exponential backoff before marking failed.
+Reset `failed → pending` via SQL to re-trigger if needed.
+---
+
+## Polar webhook events — Vynlo reference
+
+Complete reference of every event Vynlo listens to, what Polar says about it,
+and exactly what we do with it.
+
+### Events subscribed to in Polar dashboard
+```
+subscription.created
+subscription.active
+subscription.updated
+subscription.canceled
+subscription.uncanceled
+subscription.revoked
+order.paid
+```
+
+---
+
+### subscription.created
+**What Polar says:** Sent when a new subscription is created. Status may not be
+`active` yet if payment is still processing.
+**What we do:** Archive any revoked subs for this workspace. Upsert the subscription
+row with whatever status Polar sends. **No credit provisioning here** — wait for
+`subscription.active` which fires once payment is confirmed.
+
+---
+
+### subscription.active
+**What Polar says:** Sent when a subscription becomes active. Triggered by first
+successful payment AND by payment recovery after `past_due` status.
+**What we do:** This is where provisioning happens. Overlap guard to prevent
+double credit grants if resubscribing before previous period ends. Grant full plan
+credits to `wallets.balance`. Redeem any trial credits (`active` or `locked`).
+
+---
+
+### subscription.updated
+**What Polar says:** Catch-all for all subscription changes including renewals,
+cancellations, and status changes. For plan changes, `previous_attributes` contains
+the previous `product_id`.
+**What we do:** Guard against interval changes (should never arrive — flag if so).
+Always update the sub row. If `previous_attributes.product_id` present, resolve
+direction — upgrade grants full new plan credits, downgrade no action. If no
+`previous_attributes`, it's a renewal — no credit logic, sub row update only.
+
+---
+
+### subscription.canceled
+**What Polar says:** Sent when a customer cancels. Customer may still have access
+until `ends_at`. Access is only fully removed on `subscription.revoked`.
+**What we do:** Update status to `canceled`. No wallet changes. Generation
+continues until `current_period_end`. Triggered by our in-app cancel flow.
+
+---
+
+### subscription.uncanceled
+**What Polar says:** Sent when a customer revokes a pending cancellation. Scenario:
+customer cancels with "at period end", then changes their mind during the remaining
+period.
+**What we do:** Flip status back to `active`. No wallet changes — credits untouched,
+they never stopped generating.
+
+---
+
+### subscription.revoked
+**What Polar says:** Sent when a subscription is revoked and customer loses access
+immediately. Triggered by: canceled subscription reaching `ends_at`, OR payment
+retries exhausted (status becomes `unpaid`).
+**What we do:** Update status to `revoked`, set `current_period_end` to now.
+Credits untouched. Generation blocked via `hasBillingAccess` returning false.
+This is the single source of truth for cutting access.
+
+---
+
+### order.paid
+**What Polar says:** Most reliable event for fulfillment. Fires for ALL paid orders
+including subscription renewals, new subscriptions, and one-time purchases.
+`billing_reason` field indicates the source: `purchase`, `subscription_create`,
+`subscription_cycle`, `subscription_update`.
+**What we do:** Filter by `PACK_MAP` product_id first — if not a pack product,
+ignore. Secondary guard: if `subscription_id` present, it's a subscription payment,
+not a pack purchase — ignore. Then process trial or regular pack as appropriate.
+
+---
+
+### Events we deliberately do NOT listen to
+
+| Event | Reason |
+|-------|--------|
+| `subscription.past_due` | Covered by `subscription.updated` — status arrives in payload |
+| `order.created` | Order not paid yet — unreliable for fulfillment, use `order.paid` |
+| `checkout.*` | No fulfillment logic tied to checkout sessions |
+| `customer.*` | Polar customer lifecycle separate from Vynlo workspace model |
+| `benefit_grant.*` | Not using Polar's benefit system — managing entitlements ourselves |
+| `refund.*` | No automated refund handling — manual review only |
+| `product.*` | Product catalog managed in code via PLAN_MAP, not from webhooks |
+
+## Implementation steps
+
+### Step 1 — Webhook ingestion
+- `POST /api/webhooks/polar`
+- Verify Polar signature header
+- Return 200 immediately
+- INSERT into `billing_events` with `status=pending` and full `payload`
+
+### Step 2 — Inngest event dispatch
+- Webhook handler calls `inngest.send('billing/polar.webhook', { id: event.id, data: { polarEventId } })`
+- `id` field is Inngest's native deduplication key — prevents double processing on Polar retries
+- Inngest delivers to `processBillingEvent` function within seconds
+
+### Step 3 — Idempotency gate
+- `handleEvent` checks `billing_events` for `polar_event_id` + `status=processed`
+- If already processed: return early
+- Secondary defence against any edge case double delivery
+
+### Step 4 — subscription.created handler
+- Archive any existing revoked subs for this workspace
+- Upsert sub row only — no credit provisioning (status may still be incomplete)
+
+### Step 5 — subscription.active handler
+- Fires on first successful payment AND recovery from past_due
+- Overlap guard: if another active/canceled-but-live sub exists, skip credit grant
+- Grant full plan credits to `wallets.balance`
+- Redeem trial credits if present (`active` or `locked`)
+- Update sub row status to `active`
+
+### Step 6 — subscription.updated handler
+- Guard against interval change (flag error, bail)
+- Always update sub row with latest status + period dates
+- If `previous_attributes.product_id` present → resolve direction:
+  - Upgrade: grant full new plan credits
+  - Downgrade: no credit action
+- No `previous_attributes` → renewal, no credit logic
+
+### Step 7 — subscription.canceled handler
+- Update status to `canceled`, no wallet changes
+- Generation continues until `current_period_end`
+
+### Step 7a — subscription.uncanceled handler
+- Update status back to `active`, no wallet changes
+
+### Step 8 — subscription.revoked handler
+- Update status to `revoked`, `current_period_end` = now
+- Credits untouched — generation blocked via `hasBillingAccess`
+
+### Step 9 — order.paid handler
+- Filter by `PACK_MAP` product_id — ignore if not a pack product
+- Secondary guard: skip if `subscription_id` present (subscription payment)
+- Trial pack: one-per-workspace guard → insert `trial_credits` row
+- Regular pack: active sub guard → add to `wallets.balance`
+
+### Step 9 — Trial lock cron (every 30 minutes)
+Vercel cron calls `GET /api/cron/lock-trials` every 30 minutes.
+Simple SQL update — no durability or retries needed, cost-efficient on Vercel.
+
+### Step 10 — Cache invalidation
+Invalidate generation gate cache after every processed event. TTL 60s max.
+
+---
+
+## Generation gate — stubs
+
+```typescript
+// ─── types ────────────────────────────────────────────────
+
+type GenerationGateResult =
+  | { allowed: true }
+  | { allowed: false; reason: 'no_access';            modal: 'subscription_required' }
+  | { allowed: false; reason: 'trial_locked';         modal: 'trial_ended' }
+  | { allowed: false; reason: 'insufficient_credits'; modal: 'top_up_required'; shortfall: number }
+
+// ─── hasBillingAccess ─────────────────────────────────────
+
+async function hasBillingAccess(workspaceId: string): Promise<boolean> {
+  const [sub, trial] = await Promise.all([
+    getActiveSub(workspaceId),
+    db.from('trial_credits')
+      .select('status')
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'active')
+      .single(),
+  ])
+  return !!sub || !!trial
+}
+
+// ─── getEffectiveBalance ──────────────────────────────────
+
+async function getEffectiveBalance(workspaceId: string): Promise<number> {
+  const [wallet, trial] = await Promise.all([
+    db.from('wallets').select('balance').eq('workspace_id', workspaceId).single(),
+    db.from('trial_credits')
+      .select('credits, status')
+      .eq('workspace_id', workspaceId)
+      .single(),
+  ])
+  const trialCredits = trial?.status === 'active' ? (trial.credits ?? 0) : 0
+  return (wallet?.balance ?? 0) + trialCredits
+}
+
+// ─── canGenerate ─────────────────────────────────────────
+
+async function canGenerate(
+  workspaceId: string,
+  creditCost: number
+): Promise<GenerationGateResult> {
+  const billingOk = await hasBillingAccess(workspaceId)
+
+  if (!billingOk) {
+    const trial = await db
+      .from('trial_credits')
+      .select('status')
+      .eq('workspace_id', workspaceId)
+      .single()
+
+    if (trial?.status === 'locked') {
+      return { allowed: false, reason: 'trial_locked', modal: 'trial_ended' }
+    }
+    return { allowed: false, reason: 'no_access', modal: 'subscription_required' }
+  }
+
+  const balance = await getEffectiveBalance(workspaceId)
+  if (balance < creditCost) {
+    return {
+      allowed:   false,
+      reason:    'insufficient_credits',
+      modal:     'top_up_required',
+      shortfall: creditCost - balance,
+    }
+  }
+
+  return { allowed: true }
+}
+
+// ─── modal content map ────────────────────────────────────
+
+function getModalProps(gate: GenerationGateResult & { allowed: false }) {
+  switch (gate.modal) {
+    case 'subscription_required':
+      return { title: 'Subscription required', body: 'Start a plan to continue generating.', action: 'show_pricing' }
+    case 'trial_ended':
+      return { title: 'Your trial has ended', body: 'Your credits are waiting — subscribe to unlock them.', action: 'show_pricing' }
+    case 'top_up_required':
+      return { title: 'Not enough credits', body: `This job needs ${gate.shortfall} more credits than you have.`, action: 'show_packs', shortfall: gate.shortfall }
+  }
+}
+```
+
+---
+
+## Frontend utilities
+
+```typescript
+// ─── active sub ───────────────────────────────────────────
+
+async function getActiveSub(workspaceId: string) {
+  const now = new Date().toISOString()
+  const { data } = await db
+    .from('subscriptions')
+    .select('*')
+    .eq('workspace_id', workspaceId)
+    .or(
+      `status.in.(active,past_due),` +
+      `and(status.eq.canceled,current_period_end.gt.${now})`
+    )
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single()
+  return data
+}
+
+// ─── billing state ────────────────────────────────────────
+
+type BillingState =
+  | { type: 'active';       sub: Subscription }
+  | { type: 'canceled';     sub: Subscription; accessUntil: Date }
+  | { type: 'past_due';     sub: Subscription }
+  | { type: 'revoked' }
+  | { type: 'trial_active'; trial: TrialCredit }
+  | { type: 'trial_locked'; trial: TrialCredit }
+  | { type: 'none' }
+
+async function getBillingState(workspaceId: string): Promise<BillingState> {
+  const [sub, trial] = await Promise.all([
+    db.from('subscriptions')
+      .select('*')
+      .eq('workspace_id', workspaceId)
+      .not('status', 'eq', 'archived')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single(),
+    db.from('trial_credits')
+      .select('*')
+      .eq('workspace_id', workspaceId)
+      .single(),
+  ])
+
+  if (sub?.status === 'active')   return { type: 'active', sub }
+  if (sub?.status === 'past_due') return { type: 'past_due', sub }
+  if (sub?.status === 'canceled' && new Date(sub.current_period_end) > new Date())
+    return { type: 'canceled', sub, accessUntil: new Date(sub.current_period_end) }
+  if (sub?.status === 'revoked')  return { type: 'revoked' }
+  if (trial?.status === 'active') return { type: 'trial_active', trial }
+  if (trial?.status === 'locked') return { type: 'trial_locked', trial }
+  return { type: 'none' }
+}
+
+// ─── billing modal controller ─────────────────────────────
+
+function useBillingModal() {
+  const [openModal, setOpenModal] = useState<
+    | { type: 'activation_pending' }
+    | { type: 'buy_credits';    shortfall?: number }
+    | { type: 'plan_selection'; context: 'resubscribe' | 'trial_ended' }
+    | { type: 'manage_plan' }
+    | null
+  >(null)
+
+  async function checkAndGenerate(
+    workspaceId: string,
+    creditCost: number,
+    generateFn: () => void
+  ) {
+    const gate = await canGenerate(workspaceId, creditCost)
+    if (gate.allowed) { generateFn(); return }
+
+    if (gate.reason === 'insufficient_credits') {
+      setOpenModal({ type: 'buy_credits', shortfall: gate.shortfall })
+      return
+    }
+
+    const billingState = await getBillingState(workspaceId)
+    const context = billingState.type === 'trial_locked' ? 'trial_ended' : 'resubscribe'
+    setOpenModal({ type: 'plan_selection', context })
+  }
+
+  return {
+    openModal,
+    checkAndGenerate,
+    openActivationPending: () => setOpenModal({ type: 'activation_pending' }),
+    openBilling:           () => setOpenModal({ type: 'manage_plan' }),
+    openBuyCredits:        () => setOpenModal({ type: 'buy_credits' }),
+    close:                 () => setOpenModal(null),
+  }
+}
+
+// ─── modal props ──────────────────────────────────────────
+
+// Shown after Polar checkout success redirect (?paid=true)
+// Polls getBillingState() every 3s, auto-dismisses when active
+// Times out at 2 min → shows support message instead of spinner
+type ActivationPendingModalProps = {
+  open:        boolean
+  workspaceId: string
+  onActivated: () => void   // called when state resolves to active/trial_active
+  onClose:     () => void   // available on timeout state only
+}
+
+type BuyCreditsModalProps = {
+  open:       boolean
+  onClose:    () => void
+  context:    'standalone' | 'insufficient_credits'
+  shortfall?: number
+}
+
+type PlanSelectionModalProps = {
+  open:           boolean
+  onClose:        () => void
+  context:        'resubscribe' | 'trial_ended'
+  workspaceId:    string
+  userEmail:      string
+  lockedCredits?: number
+}
+
+type ManagePlanModalProps = {
+  open:        boolean
+  onClose:     () => void
+  currentSub:  Subscription
+  portalUrl:   string
+  workspaceId: string
+  userEmail:   string
+}
+// Internal views: 'overview' | 'cancel_confirm'
+// cancel_confirm has a back button → returns to 'overview'
+
+// ─── ActivationPendingModal internals ─────────────────────
+
+function ActivationPendingModal({ open, workspaceId, onActivated, onClose }: ActivationPendingModalProps) {
+  const [timedOut, setTimedOut] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    setTimedOut(false)
+
+    const timeout   = setTimeout(() => setTimedOut(true), 120_000)  // 2 min
+
+    const interval  = setInterval(async () => {
+      const state = await getBillingState(workspaceId)
+      if (state.type === 'active' || state.type === 'trial_active') {
+        clearInterval(interval)
+        clearTimeout(timeout)
+        onActivated()
+      }
+    }, 3000)
+
+    return () => { clearInterval(interval); clearTimeout(timeout) }
+  }, [open, workspaceId])
+
+  // timedOut=false → spinner + "Setting up your account..."
+  // timedOut=true  → "This is taking longer than expected.
+  //                   Contact support if your plan isn't active shortly."
+  //                   + dismiss button (onClose)
+}
+
+// ─── trigger on checkout return ───────────────────────────
+
+// app/[workspaceId]/home/page.tsx
+// Polar success_url = /{workspaceId}/home?paid=true
+
+const searchParams  = useSearchParams()
+const billing       = useBillingModal()
+
+useEffect(() => {
+  if (searchParams.get('paid') === 'true') {
+    billing.openActivationPending()
+    // clean up query param without re-render
+    window.history.replaceState({}, '', `/${workspaceId}/home`)
+  }
+}, [])
+
+// ─── cancel ───────────────────────────────────────────────
+
+async function cancelSubscription(workspaceId: string) {
+  const sub = await getActiveSub(workspaceId)
+  if (!sub) throw new Error('no_active_sub')
+  await polar.subscriptions.cancel(sub.polar_subscription_id)
+  await db.from('subscriptions')
+    .update({ status: 'canceled', updated_at: new Date().toISOString() })
+    .eq('polar_subscription_id', sub.polar_subscription_id)
+}
+
+// ─── checkout session ─────────────────────────────────────
+
+async function createCheckoutSession(workspaceId: string, productId: string, userEmail: string) {
+  const session = await polar.checkouts.create({
+    product_id:           productId,
+    customer_email:       userEmail,
+    customer_external_id: workspaceId,
+    success_url:          `${BASE_URL}/${workspaceId}/home?paid=true`,
+  })
+  return session.url
+}
+```
+
+---
+
+## Full webhook handler
+
+```typescript
+// app/api/webhooks/polar/route.ts
+// Ingestion only — inserts event, dispatches to Inngest, returns 200 immediately
+
+export async function POST(req: Request) {
+  const body      = await req.text()
+  const signature = req.headers.get('polar-signature') ?? ''
+
+  const isValid = await verifyPolarSignature(body, signature)
+  if (!isValid) return new Response('unauthorized', { status: 401 })
+
+  const event: PolarEvent = JSON.parse(body)
+
+  await db.from('billing_events').upsert({
+    polar_event_id: event.id,
+    event_type:     event.type,
+    status:         'pending',
+    payload:        event,
+  }, {
+    onConflict:     'polar_event_id',
+    ignoreDuplicates: true,          // idempotent insert — Polar may retry delivery
+  })
+
+  // dispatch to Inngest — triggers processBillingEvent within seconds
+  await inngest.send({
+    name: 'billing/polar.webhook',
+    id:   event.id,                  // Inngest deduplication key
+    data: { polarEventId: event.id },
+  })
+
+  return new Response('ok', { status: 200 })
+}
+```
+
+```typescript
+// lib/billing/handler.ts
+// Pure event handling logic — called by Inngest processBillingEvent function
+
+async function handleEvent(event: PolarEvent) {
+  const workspaceId = event.data.customer.external_id
+
+  switch (event.type) {
+
+    // ──────────────────────────────────────────────────────
+    // subscription.created
+    // triggers:  new subscription purchased
+    // actions:   archive revoked subs, upsert sub row only
+    //            NO credit provisioning — wait for subscription.active
+    // ──────────────────────────────────────────────────────
+    case 'subscription.created': {
+      const meta = PLAN_MAP[event.data.product_id]
+      if (!meta) throw new Error(`unknown product: ${event.data.product_id}`)
+
+      // archive any revoked subs — workspace is reactivating
+      await db.from('subscriptions')
+        .update({ status: 'archived', updated_at: new Date().toISOString() })
+        .eq('workspace_id', workspaceId)
+        .eq('status', 'revoked')
+
+      // upsert row — status from Polar payload (may be incomplete initially)
+      await db.from('subscriptions').upsert({
+        workspace_id:          workspaceId,
+        polar_subscription_id: event.data.id,
+        polar_product_id:      event.data.product_id,
+        plan:                  meta.plan,
+        interval:              meta.interval,
+        status:                event.data.status,
+        current_period_end:    event.data.current_period_end,
+        pending_update:        null,
+        updated_at:            new Date().toISOString(),
+      })
+
+      break
+    }
+
+    // ──────────────────────────────────────────────────────
+    // subscription.active
+    // triggers:  first successful payment OR recovery from past_due
+    // actions:   grant credits, redeem trial, update status
+    // ──────────────────────────────────────────────────────
+    case 'subscription.active': {
+      const meta = PLAN_MAP[event.data.product_id]
+      if (!meta) throw new Error(`unknown product: ${event.data.product_id}`)
+
+      await db.from('subscriptions')
+        .update({ status: 'active', updated_at: new Date().toISOString() })
+        .eq('polar_subscription_id', event.data.id)
+
+      // overlap guard: resubscribed before previous period_end ran out
+      const overlapping = await db
+        .from('subscriptions')
+        .select('id')
+        .eq('workspace_id', workspaceId)
+        .in('status', ['active', 'canceled'])
+        .neq('polar_subscription_id', event.data.id)
+        .single()
+
+      if (!overlapping) {
+        await db.from('wallets')
+          .update({
+            balance:    db.raw(`balance + ${meta.credits}`),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('workspace_id', workspaceId)
+      }
+
+      // redeem trial credits — works for both active and locked states
+      const trial = await db
+        .from('trial_credits')
+        .select('credits, status')
+        .eq('workspace_id', workspaceId)
+        .in('status', ['active', 'locked'])
+        .single()
+
+      if (trial) {
+        await db.from('wallets')
+          .update({
+            balance:    db.raw(`balance + ${trial.credits}`),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('workspace_id', workspaceId)
+        await db.from('trial_credits')
+          .update({ status: 'redeemed', redeemed_at: new Date().toISOString() })
+          .eq('workspace_id', workspaceId)
+      }
+
+      break
+    }
+
+    // ──────────────────────────────────────────────────────
+    // subscription.updated
+    // triggers:  upgrade, downgrade, renewal, status changes
+    //            (past_due status arrives here via payload)
+    // actions:   always update sub row — credit logic only on plan change
+    // ──────────────────────────────────────────────────────
+    case 'subscription.updated': {
+      const newMeta = PLAN_MAP[event.data.product_id]
+      if (!newMeta) throw new Error(`unknown product: ${event.data.product_id}`)
+
+      const oldMeta = PLAN_MAP[event.data.previous_attributes?.product_id]
+
+      // guard: interval switching disabled — should never arrive
+      if (oldMeta && newMeta.interval !== oldMeta.interval) {
+        await db.from('billing_events')
+          .update({ error: 'unexpected_interval_change' })
+          .eq('polar_event_id', event.id)
+        break
+      }
+
+      // always update sub row — captures past_due, renewals, plan changes
+      await db.from('subscriptions')
+        .update({
+          polar_product_id:   event.data.product_id,
+          plan:               newMeta.plan,
+          interval:           newMeta.interval,
+          status:             event.data.status,
+          current_period_end: event.data.current_period_end,
+          pending_update:     event.data.pending_update ?? null,
+          updated_at:         new Date().toISOString(),
+        })
+        .eq('polar_subscription_id', event.data.id)
+
+      // no previous product = renewal or non-plan update — no credit logic
+      if (!oldMeta) break
+
+      const isUpgrade = newMeta.rank > oldMeta.rank
+
+      if (isUpgrade) {
+        // full charge on Polar → full credit grant, no delta
+        await db.from('wallets')
+          .update({
+            balance:    db.raw(`balance + ${newMeta.credits}`),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('workspace_id', workspaceId)
+      }
+
+      // downgrade: no credit action
+      // next_period downgrade fires subscription.updated again at renewal
+      // with no previous_attributes → sub row update only, done
+
+      break
+    }
+
+    // ──────────────────────────────────────────────────────
+    // subscription.canceled
+    // triggers:  intentional in-app cancel
+    // actions:   status update only — generation continues until period_end
+    // ──────────────────────────────────────────────────────
+    case 'subscription.canceled': {
+      await db.from('subscriptions')
+        .update({ status: 'canceled', updated_at: new Date().toISOString() })
+        .eq('polar_subscription_id', event.data.id)
+      break
+    }
+
+    // ──────────────────────────────────────────────────────
+    // subscription.uncanceled
+    // triggers:  user revoked pending cancellation before period_end
+    // actions:   flip status back to active — no wallet changes
+    // ──────────────────────────────────────────────────────
+    case 'subscription.uncanceled': {
+      await db.from('subscriptions')
+        .update({ status: 'active', updated_at: new Date().toISOString() })
+        .eq('polar_subscription_id', event.data.id)
+      break
+    }
+
+    // ──────────────────────────────────────────────────────
+    // subscription.revoked
+    // triggers:  canceled sub reached ends_at OR payment retries exhausted
+    // actions:   cut access — credits UNTOUCHED
+    // ──────────────────────────────────────────────────────
+    case 'subscription.revoked': {
+      await db.from('subscriptions')
+        .update({
+          status:             'revoked',
+          current_period_end: new Date().toISOString(),
+          updated_at:         new Date().toISOString(),
+        })
+        .eq('polar_subscription_id', event.data.id)
+      break
+    }
+
+    // ──────────────────────────────────────────────────────
+    // order.paid
+    // triggers:  any paid order — subscription renewals AND one-time purchases
+    // actions:   filter by PACK_MAP product_id — ignore subscription orders
+    //            secondary guard: subscription_id present = subscription order
+    // ──────────────────────────────────────────────────────
+    case 'order.paid': {
+      const pack = PACK_MAP[event.data.product_id]
+
+      // not a pack or trial product — subscription renewal or unknown, ignore
+      if (!pack) break
+
+      // secondary guard: subscription_id present = this is a subscription payment
+      if (event.data.subscription_id) break
+
+      // payment confirmed
+      if (!event.data.paid) break
+
+      if (pack.trial) {
+        const alreadyUsed = await db
+          .from('trial_credits')
+          .select('workspace_id')
+          .eq('workspace_id', workspaceId)
+          .single()
+
+        if (alreadyUsed) {
+          await db.from('billing_events')
+            .update({ error: 'trial_already_used' })
+            .eq('polar_event_id', event.id)
+          break
+        }
+
+        await db.from('orders').insert({
+          workspace_id:   workspaceId,
+          polar_order_id: event.data.id,
+          product_id:     event.data.product_id,
+          credits:        pack.credits,
+          type:           'trial_pack',
+        })
+
+        await db.from('trial_credits').insert({
+          workspace_id: workspaceId,
+          credits:      pack.credits,
+          status:       'active',
+          expires_at:   new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+        })
+
+        break
+      }
+
+      // regular pack — requires active sub
+      const activeSub = await getActiveSub(workspaceId)
+      if (!activeSub) {
+        await db.from('billing_events')
+          .update({ error: 'pack_purchase_no_active_sub' })
+          .eq('polar_event_id', event.id)
+        break
+      }
+
+      await db.from('orders').insert({
+        workspace_id:   workspaceId,
+        polar_order_id: event.data.id,
+        product_id:     event.data.product_id,
+        credits:        pack.credits,
+        type:           'pack_purchase',
+      })
+
+      await db.from('wallets')
+        .update({
+          balance:    db.raw(`balance + ${pack.credits}`),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('workspace_id', workspaceId)
+
+      break
+    }
+  }
+
+  await invalidateGenerationCache(workspaceId)
+}
+```
+
+---
+
+## Cron jobs
+
+Inngest is used only for billing event processing where durability and retries matter.
+Trial credit locking is a simple SQL update — Vercel cron is the cost-efficient choice.
+
+```
+Inngest          → billing/polar.webhook → processBillingEvent  (push, per event)
+Vercel cron      → */30 * * * *          → /api/cron/lock-trials (SQL update)
+```
+
+### vercel.json
+
+```json
+{
+  "crons": [
+    { "path": "/api/cron/lock-trials", "schedule": "*/30 * * * *" }
+  ]
+}
+```
+
+### /api/cron/lock-trials
+
+```typescript
+// app/api/cron/lock-trials/route.ts
+// Locks trial_credits where 48hr window has passed and no sub purchased.
+// Called every 30 minutes by Vercel cron.
+
+export async function GET(req: Request) {
+  const auth = req.headers.get('authorization')
+  if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
+    return new Response('unauthorized', { status: 401 })
+  }
+
+  await db
+    .from('trial_credits')
+    .update({ status: 'locked' })
+    .eq('status', 'active')
+    .lt('expires_at', new Date().toISOString())
+
+  return new Response('ok', { status: 200 })
+}
+```
+
+### Failed billing event retry
+Inngest retries failed steps up to 3 times with exponential backoff automatically.
+After all retries exhausted, event stays as `failed` in `billing_events`.
+Reset `failed → pending` via SQL, then re-send via `inngest.send()` to retry..
+
+
+### Event payload shape
+
+subscription.created
+{
+  "type": "<string>",
+  "timestamp": "2023-11-07T05:31:56Z",
+  "data": {
+    "created_at": "2023-11-07T05:31:56Z",
+    "modified_at": "2023-11-07T05:31:56Z",
+    "id": "<string>",
+    "amount": 123,
+    "currency": "<string>",
+    "recurring_interval": "day",
+    "recurring_interval_count": 123,
+    "status": "incomplete",
+    "current_period_start": "2023-11-07T05:31:56Z",
+    "current_period_end": "2023-11-07T05:31:56Z",
+    "trial_start": "2023-11-07T05:31:56Z",
+    "trial_end": "2023-11-07T05:31:56Z",
+    "cancel_at_period_end": true,
+    "canceled_at": "2023-11-07T05:31:56Z",
+    "started_at": "2023-11-07T05:31:56Z",
+    "ends_at": "2023-11-07T05:31:56Z",
+    "ended_at": "2023-11-07T05:31:56Z",
+    "customer_id": "<string>",
+    "product_id": "<string>",
+    "discount_id": "<string>",
+    "checkout_id": "<string>",
+    "customer_cancellation_reason": "customer_service",
+    "customer_cancellation_comment": "<string>",
+    "metadata": {},
+    "customer": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "metadata": {},
+      "email_verified": true,
+      "type": "individual",
+      "name": "John Doe",
+      "billing_address": {
+        "country": "AD",
+        "line1": "<string>",
+        "line2": "<string>",
+        "postal_code": "<string>",
+        "city": "<string>",
+        "state": "<string>"
+      },
+      "tax_id": {
+        "[0]": "<string>"
+      },
+      "organization_id": "<string>",
+      "deleted_at": "2023-11-07T05:31:56Z",
+      "avatar_url": "<string>",
+      "external_id": "usr_1337",
+      "email": "customer@example.com",
+      "locale": "<string>"
+    },
+    "product": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "trial_interval": "day",
+      "trial_interval_count": 123,
+      "name": "<string>",
+      "description": "<string>",
+      "visibility": "draft",
+      "recurring_interval": "day",
+      "recurring_interval_count": 123,
+      "is_recurring": true,
+      "is_archived": true,
+      "organization_id": "<string>",
+      "metadata": {},
+      "prices": [
+        {
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "id": "<string>",
+          "source": "catalog",
+          "amount_type": "<string>",
+          "price_currency": "<string>",
+          "tax_behavior": "location",
+          "is_archived": true,
+          "product_id": "<string>",
+          "type": "<string>",
+          "recurring_interval": "day",
+          "price_amount": 123,
+          "legacy": true
+        }
+      ],
+      "benefits": [
+        {
+          "id": "<string>",
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "type": "<string>",
+          "description": "<string>",
+          "selectable": true,
+          "deletable": true,
+          "is_deleted": true,
+          "organization_id": "<string>",
+          "metadata": {},
+          "properties": {
+            "note": "<string>"
+          }
+        }
+      ],
+      "medias": [
+        {
+          "id": "<string>",
+          "organization_id": "<string>",
+          "name": "<string>",
+          "path": "<string>",
+          "mime_type": "<string>",
+          "size": 123,
+          "storage_version": "<string>",
+          "checksum_etag": "<string>",
+          "checksum_sha256_base64": "<string>",
+          "checksum_sha256_hex": "<string>",
+          "last_modified_at": "2023-11-07T05:31:56Z",
+          "version": "<string>",
+          "service": "<string>",
+          "is_uploaded": true,
+          "created_at": "2023-11-07T05:31:56Z",
+          "size_readable": "<string>",
+          "public_url": "<string>"
+        }
+      ],
+      "attached_custom_fields": [
+        {
+          "custom_field_id": "<string>",
+          "custom_field": {
+            "created_at": "2023-11-07T05:31:56Z",
+            "modified_at": "2023-11-07T05:31:56Z",
+            "id": "<string>",
+            "metadata": {},
+            "type": "<string>",
+            "slug": "<string>",
+            "name": "<string>",
+            "organization_id": "<string>",
+            "properties": {
+              "form_label": "<string>",
+              "form_help_text": "<string>",
+              "form_placeholder": "<string>",
+              "textarea": true,
+              "min_length": 1073741823,
+              "max_length": 1073741823
+            }
+          },
+          "order": 123,
+          "required": true
+        }
+      ]
+    },
+    "discount": {
+      "duration": "once",
+      "type": "fixed",
+      "amount": 123,
+      "currency": "<string>",
+      "amounts": {},
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "metadata": {},
+      "name": "<string>",
+      "code": "<string>",
+      "starts_at": "2023-11-07T05:31:56Z",
+      "ends_at": "2023-11-07T05:31:56Z",
+      "max_redemptions": 123,
+      "redemptions_count": 123,
+      "organization_id": "<string>"
+    },
+    "prices": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "source": "catalog",
+        "amount_type": "<string>",
+        "price_currency": "<string>",
+        "tax_behavior": "location",
+        "is_archived": true,
+        "product_id": "<string>",
+        "type": "<string>",
+        "recurring_interval": "day",
+        "price_amount": 123,
+        "legacy": true
+      }
+    ],
+    "meters": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "consumed_units": 123,
+        "credited_units": 123,
+        "amount": 123,
+        "meter_id": "<string>",
+        "meter": {
+          "metadata": {},
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "id": "<string>",
+          "name": "<string>",
+          "unit": "scalar",
+          "filter": {
+            "conjunction": "and",
+            "clauses": [
+              {
+                "property": "<string>",
+                "operator": "eq",
+                "value": "<string>"
+              }
+            ]
+          },
+          "aggregation": {
+            "func": "count"
+          },
+          "organization_id": "<string>",
+          "custom_label": "<string>",
+          "custom_multiplier": 123,
+          "archived_at": "2023-11-07T05:31:56Z"
+        }
+      }
+    ],
+    "pending_update": {
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "applies_at": "2023-11-07T05:31:56Z",
+      "product_id": "<string>",
+      "seats": 123
+    },
+    "seats": 123,
+    "custom_field_data": {}
+  }
+}
+
+
+subscription.updated
+{
+  "type": "<string>",
+  "timestamp": "2023-11-07T05:31:56Z",
+  "data": {
+    "created_at": "2023-11-07T05:31:56Z",
+    "modified_at": "2023-11-07T05:31:56Z",
+    "id": "<string>",
+    "amount": 123,
+    "currency": "<string>",
+    "recurring_interval": "day",
+    "recurring_interval_count": 123,
+    "status": "incomplete",
+    "current_period_start": "2023-11-07T05:31:56Z",
+    "current_period_end": "2023-11-07T05:31:56Z",
+    "trial_start": "2023-11-07T05:31:56Z",
+    "trial_end": "2023-11-07T05:31:56Z",
+    "cancel_at_period_end": true,
+    "canceled_at": "2023-11-07T05:31:56Z",
+    "started_at": "2023-11-07T05:31:56Z",
+    "ends_at": "2023-11-07T05:31:56Z",
+    "ended_at": "2023-11-07T05:31:56Z",
+    "customer_id": "<string>",
+    "product_id": "<string>",
+    "discount_id": "<string>",
+    "checkout_id": "<string>",
+    "customer_cancellation_reason": "customer_service",
+    "customer_cancellation_comment": "<string>",
+    "metadata": {},
+    "customer": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "metadata": {},
+      "email_verified": true,
+      "type": "individual",
+      "name": "John Doe",
+      "billing_address": {
+        "country": "AD",
+        "line1": "<string>",
+        "line2": "<string>",
+        "postal_code": "<string>",
+        "city": "<string>",
+        "state": "<string>"
+      },
+      "tax_id": {
+        "[0]": "<string>"
+      },
+      "organization_id": "<string>",
+      "deleted_at": "2023-11-07T05:31:56Z",
+      "avatar_url": "<string>",
+      "external_id": "usr_1337",
+      "email": "customer@example.com",
+      "locale": "<string>"
+    },
+    "product": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "trial_interval": "day",
+      "trial_interval_count": 123,
+      "name": "<string>",
+      "description": "<string>",
+      "visibility": "draft",
+      "recurring_interval": "day",
+      "recurring_interval_count": 123,
+      "is_recurring": true,
+      "is_archived": true,
+      "organization_id": "<string>",
+      "metadata": {},
+      "prices": [
+        {
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "id": "<string>",
+          "source": "catalog",
+          "amount_type": "<string>",
+          "price_currency": "<string>",
+          "tax_behavior": "location",
+          "is_archived": true,
+          "product_id": "<string>",
+          "type": "<string>",
+          "recurring_interval": "day",
+          "price_amount": 123,
+          "legacy": true
+        }
+      ],
+      "benefits": [
+        {
+          "id": "<string>",
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "type": "<string>",
+          "description": "<string>",
+          "selectable": true,
+          "deletable": true,
+          "is_deleted": true,
+          "organization_id": "<string>",
+          "metadata": {},
+          "properties": {
+            "note": "<string>"
+          }
+        }
+      ],
+      "medias": [
+        {
+          "id": "<string>",
+          "organization_id": "<string>",
+          "name": "<string>",
+          "path": "<string>",
+          "mime_type": "<string>",
+          "size": 123,
+          "storage_version": "<string>",
+          "checksum_etag": "<string>",
+          "checksum_sha256_base64": "<string>",
+          "checksum_sha256_hex": "<string>",
+          "last_modified_at": "2023-11-07T05:31:56Z",
+          "version": "<string>",
+          "service": "<string>",
+          "is_uploaded": true,
+          "created_at": "2023-11-07T05:31:56Z",
+          "size_readable": "<string>",
+          "public_url": "<string>"
+        }
+      ],
+      "attached_custom_fields": [
+        {
+          "custom_field_id": "<string>",
+          "custom_field": {
+            "created_at": "2023-11-07T05:31:56Z",
+            "modified_at": "2023-11-07T05:31:56Z",
+            "id": "<string>",
+            "metadata": {},
+            "type": "<string>",
+            "slug": "<string>",
+            "name": "<string>",
+            "organization_id": "<string>",
+            "properties": {
+              "form_label": "<string>",
+              "form_help_text": "<string>",
+              "form_placeholder": "<string>",
+              "textarea": true,
+              "min_length": 1073741823,
+              "max_length": 1073741823
+            }
+          },
+          "order": 123,
+          "required": true
+        }
+      ]
+    },
+    "discount": {
+      "duration": "once",
+      "type": "fixed",
+      "amount": 123,
+      "currency": "<string>",
+      "amounts": {},
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "metadata": {},
+      "name": "<string>",
+      "code": "<string>",
+      "starts_at": "2023-11-07T05:31:56Z",
+      "ends_at": "2023-11-07T05:31:56Z",
+      "max_redemptions": 123,
+      "redemptions_count": 123,
+      "organization_id": "<string>"
+    },
+    "prices": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "source": "catalog",
+        "amount_type": "<string>",
+        "price_currency": "<string>",
+        "tax_behavior": "location",
+        "is_archived": true,
+        "product_id": "<string>",
+        "type": "<string>",
+        "recurring_interval": "day",
+        "price_amount": 123,
+        "legacy": true
+      }
+    ],
+    "meters": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "consumed_units": 123,
+        "credited_units": 123,
+        "amount": 123,
+        "meter_id": "<string>",
+        "meter": {
+          "metadata": {},
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "id": "<string>",
+          "name": "<string>",
+          "unit": "scalar",
+          "filter": {
+            "conjunction": "and",
+            "clauses": [
+              {
+                "property": "<string>",
+                "operator": "eq",
+                "value": "<string>"
+              }
+            ]
+          },
+          "aggregation": {
+            "func": "count"
+          },
+          "organization_id": "<string>",
+          "custom_label": "<string>",
+          "custom_multiplier": 123,
+          "archived_at": "2023-11-07T05:31:56Z"
+        }
+      }
+    ],
+    "pending_update": {
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "applies_at": "2023-11-07T05:31:56Z",
+      "product_id": "<string>",
+      "seats": 123
+    },
+    "seats": 123,
+    "custom_field_data": {}
+  }
+}
+
+subscription.active
+{
+  "type": "<string>",
+  "timestamp": "2023-11-07T05:31:56Z",
+  "data": {
+    "created_at": "2023-11-07T05:31:56Z",
+    "modified_at": "2023-11-07T05:31:56Z",
+    "id": "<string>",
+    "amount": 123,
+    "currency": "<string>",
+    "recurring_interval": "day",
+    "recurring_interval_count": 123,
+    "status": "incomplete",
+    "current_period_start": "2023-11-07T05:31:56Z",
+    "current_period_end": "2023-11-07T05:31:56Z",
+    "trial_start": "2023-11-07T05:31:56Z",
+    "trial_end": "2023-11-07T05:31:56Z",
+    "cancel_at_period_end": true,
+    "canceled_at": "2023-11-07T05:31:56Z",
+    "started_at": "2023-11-07T05:31:56Z",
+    "ends_at": "2023-11-07T05:31:56Z",
+    "ended_at": "2023-11-07T05:31:56Z",
+    "customer_id": "<string>",
+    "product_id": "<string>",
+    "discount_id": "<string>",
+    "checkout_id": "<string>",
+    "customer_cancellation_reason": "customer_service",
+    "customer_cancellation_comment": "<string>",
+    "metadata": {},
+    "customer": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "metadata": {},
+      "email_verified": true,
+      "type": "individual",
+      "name": "John Doe",
+      "billing_address": {
+        "country": "AD",
+        "line1": "<string>",
+        "line2": "<string>",
+        "postal_code": "<string>",
+        "city": "<string>",
+        "state": "<string>"
+      },
+      "tax_id": {
+        "[0]": "<string>"
+      },
+      "organization_id": "<string>",
+      "deleted_at": "2023-11-07T05:31:56Z",
+      "avatar_url": "<string>",
+      "external_id": "usr_1337",
+      "email": "customer@example.com",
+      "locale": "<string>"
+    },
+    "product": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "trial_interval": "day",
+      "trial_interval_count": 123,
+      "name": "<string>",
+      "description": "<string>",
+      "visibility": "draft",
+      "recurring_interval": "day",
+      "recurring_interval_count": 123,
+      "is_recurring": true,
+      "is_archived": true,
+      "organization_id": "<string>",
+      "metadata": {},
+      "prices": [
+        {
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "id": "<string>",
+          "source": "catalog",
+          "amount_type": "<string>",
+          "price_currency": "<string>",
+          "tax_behavior": "location",
+          "is_archived": true,
+          "product_id": "<string>",
+          "type": "<string>",
+          "recurring_interval": "day",
+          "price_amount": 123,
+          "legacy": true
+        }
+      ],
+      "benefits": [
+        {
+          "id": "<string>",
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "type": "<string>",
+          "description": "<string>",
+          "selectable": true,
+          "deletable": true,
+          "is_deleted": true,
+          "organization_id": "<string>",
+          "metadata": {},
+          "properties": {
+            "note": "<string>"
+          }
+        }
+      ],
+      "medias": [
+        {
+          "id": "<string>",
+          "organization_id": "<string>",
+          "name": "<string>",
+          "path": "<string>",
+          "mime_type": "<string>",
+          "size": 123,
+          "storage_version": "<string>",
+          "checksum_etag": "<string>",
+          "checksum_sha256_base64": "<string>",
+          "checksum_sha256_hex": "<string>",
+          "last_modified_at": "2023-11-07T05:31:56Z",
+          "version": "<string>",
+          "service": "<string>",
+          "is_uploaded": true,
+          "created_at": "2023-11-07T05:31:56Z",
+          "size_readable": "<string>",
+          "public_url": "<string>"
+        }
+      ],
+      "attached_custom_fields": [
+        {
+          "custom_field_id": "<string>",
+          "custom_field": {
+            "created_at": "2023-11-07T05:31:56Z",
+            "modified_at": "2023-11-07T05:31:56Z",
+            "id": "<string>",
+            "metadata": {},
+            "type": "<string>",
+            "slug": "<string>",
+            "name": "<string>",
+            "organization_id": "<string>",
+            "properties": {
+              "form_label": "<string>",
+              "form_help_text": "<string>",
+              "form_placeholder": "<string>",
+              "textarea": true,
+              "min_length": 1073741823,
+              "max_length": 1073741823
+            }
+          },
+          "order": 123,
+          "required": true
+        }
+      ]
+    },
+    "discount": {
+      "duration": "once",
+      "type": "fixed",
+      "amount": 123,
+      "currency": "<string>",
+      "amounts": {},
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "metadata": {},
+      "name": "<string>",
+      "code": "<string>",
+      "starts_at": "2023-11-07T05:31:56Z",
+      "ends_at": "2023-11-07T05:31:56Z",
+      "max_redemptions": 123,
+      "redemptions_count": 123,
+      "organization_id": "<string>"
+    },
+    "prices": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "source": "catalog",
+        "amount_type": "<string>",
+        "price_currency": "<string>",
+        "tax_behavior": "location",
+        "is_archived": true,
+        "product_id": "<string>",
+        "type": "<string>",
+        "recurring_interval": "day",
+        "price_amount": 123,
+        "legacy": true
+      }
+    ],
+    "meters": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "consumed_units": 123,
+        "credited_units": 123,
+        "amount": 123,
+        "meter_id": "<string>",
+        "meter": {
+          "metadata": {},
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "id": "<string>",
+          "name": "<string>",
+          "unit": "scalar",
+          "filter": {
+            "conjunction": "and",
+            "clauses": [
+              {
+                "property": "<string>",
+                "operator": "eq",
+                "value": "<string>"
+              }
+            ]
+          },
+          "aggregation": {
+            "func": "count"
+          },
+          "organization_id": "<string>",
+          "custom_label": "<string>",
+          "custom_multiplier": 123,
+          "archived_at": "2023-11-07T05:31:56Z"
+        }
+      }
+    ],
+    "pending_update": {
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "applies_at": "2023-11-07T05:31:56Z",
+      "product_id": "<string>",
+      "seats": 123
+    },
+    "seats": 123,
+    "custom_field_data": {}
+  }
+}
+
+subscription.active
+{
+  "type": "<string>",
+  "timestamp": "2023-11-07T05:31:56Z",
+  "data": {
+    "created_at": "2023-11-07T05:31:56Z",
+    "modified_at": "2023-11-07T05:31:56Z",
+    "id": "<string>",
+    "amount": 123,
+    "currency": "<string>",
+    "recurring_interval": "day",
+    "recurring_interval_count": 123,
+    "status": "incomplete",
+    "current_period_start": "2023-11-07T05:31:56Z",
+    "current_period_end": "2023-11-07T05:31:56Z",
+    "trial_start": "2023-11-07T05:31:56Z",
+    "trial_end": "2023-11-07T05:31:56Z",
+    "cancel_at_period_end": true,
+    "canceled_at": "2023-11-07T05:31:56Z",
+    "started_at": "2023-11-07T05:31:56Z",
+    "ends_at": "2023-11-07T05:31:56Z",
+    "ended_at": "2023-11-07T05:31:56Z",
+    "customer_id": "<string>",
+    "product_id": "<string>",
+    "discount_id": "<string>",
+    "checkout_id": "<string>",
+    "customer_cancellation_reason": "customer_service",
+    "customer_cancellation_comment": "<string>",
+    "metadata": {},
+    "customer": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "metadata": {},
+      "email_verified": true,
+      "type": "individual",
+      "name": "John Doe",
+      "billing_address": {
+        "country": "AD",
+        "line1": "<string>",
+        "line2": "<string>",
+        "postal_code": "<string>",
+        "city": "<string>",
+        "state": "<string>"
+      },
+      "tax_id": {
+        "[0]": "<string>"
+      },
+      "organization_id": "<string>",
+      "deleted_at": "2023-11-07T05:31:56Z",
+      "avatar_url": "<string>",
+      "external_id": "usr_1337",
+      "email": "customer@example.com",
+      "locale": "<string>"
+    },
+    "product": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "trial_interval": "day",
+      "trial_interval_count": 123,
+      "name": "<string>",
+      "description": "<string>",
+      "visibility": "draft",
+      "recurring_interval": "day",
+      "recurring_interval_count": 123,
+      "is_recurring": true,
+      "is_archived": true,
+      "organization_id": "<string>",
+      "metadata": {},
+      "prices": [
+        {
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "id": "<string>",
+          "source": "catalog",
+          "amount_type": "<string>",
+          "price_currency": "<string>",
+          "tax_behavior": "location",
+          "is_archived": true,
+          "product_id": "<string>",
+          "type": "<string>",
+          "recurring_interval": "day",
+          "price_amount": 123,
+          "legacy": true
+        }
+      ],
+      "benefits": [
+        {
+          "id": "<string>",
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "type": "<string>",
+          "description": "<string>",
+          "selectable": true,
+          "deletable": true,
+          "is_deleted": true,
+          "organization_id": "<string>",
+          "metadata": {},
+          "properties": {
+            "note": "<string>"
+          }
+        }
+      ],
+      "medias": [
+        {
+          "id": "<string>",
+          "organization_id": "<string>",
+          "name": "<string>",
+          "path": "<string>",
+          "mime_type": "<string>",
+          "size": 123,
+          "storage_version": "<string>",
+          "checksum_etag": "<string>",
+          "checksum_sha256_base64": "<string>",
+          "checksum_sha256_hex": "<string>",
+          "last_modified_at": "2023-11-07T05:31:56Z",
+          "version": "<string>",
+          "service": "<string>",
+          "is_uploaded": true,
+          "created_at": "2023-11-07T05:31:56Z",
+          "size_readable": "<string>",
+          "public_url": "<string>"
+        }
+      ],
+      "attached_custom_fields": [
+        {
+          "custom_field_id": "<string>",
+          "custom_field": {
+            "created_at": "2023-11-07T05:31:56Z",
+            "modified_at": "2023-11-07T05:31:56Z",
+            "id": "<string>",
+            "metadata": {},
+            "type": "<string>",
+            "slug": "<string>",
+            "name": "<string>",
+            "organization_id": "<string>",
+            "properties": {
+              "form_label": "<string>",
+              "form_help_text": "<string>",
+              "form_placeholder": "<string>",
+              "textarea": true,
+              "min_length": 1073741823,
+              "max_length": 1073741823
+            }
+          },
+          "order": 123,
+          "required": true
+        }
+      ]
+    },
+    "discount": {
+      "duration": "once",
+      "type": "fixed",
+      "amount": 123,
+      "currency": "<string>",
+      "amounts": {},
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "metadata": {},
+      "name": "<string>",
+      "code": "<string>",
+      "starts_at": "2023-11-07T05:31:56Z",
+      "ends_at": "2023-11-07T05:31:56Z",
+      "max_redemptions": 123,
+      "redemptions_count": 123,
+      "organization_id": "<string>"
+    },
+    "prices": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "source": "catalog",
+        "amount_type": "<string>",
+        "price_currency": "<string>",
+        "tax_behavior": "location",
+        "is_archived": true,
+        "product_id": "<string>",
+        "type": "<string>",
+        "recurring_interval": "day",
+        "price_amount": 123,
+        "legacy": true
+      }
+    ],
+    "meters": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "consumed_units": 123,
+        "credited_units": 123,
+        "amount": 123,
+        "meter_id": "<string>",
+        "meter": {
+          "metadata": {},
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "id": "<string>",
+          "name": "<string>",
+          "unit": "scalar",
+          "filter": {
+            "conjunction": "and",
+            "clauses": [
+              {
+                "property": "<string>",
+                "operator": "eq",
+                "value": "<string>"
+              }
+            ]
+          },
+          "aggregation": {
+            "func": "count"
+          },
+          "organization_id": "<string>",
+          "custom_label": "<string>",
+          "custom_multiplier": 123,
+          "archived_at": "2023-11-07T05:31:56Z"
+        }
+      }
+    ],
+    "pending_update": {
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "applies_at": "2023-11-07T05:31:56Z",
+      "product_id": "<string>",
+      "seats": 123
+    },
+    "seats": 123,
+    "custom_field_data": {}
+  }
+}
+
+
+
+subscription.uncanceled
+
+{
+  "type": "<string>",
+  "timestamp": "2023-11-07T05:31:56Z",
+  "data": {
+    "created_at": "2023-11-07T05:31:56Z",
+    "modified_at": "2023-11-07T05:31:56Z",
+    "id": "<string>",
+    "amount": 123,
+    "currency": "<string>",
+    "recurring_interval": "day",
+    "recurring_interval_count": 123,
+    "status": "incomplete",
+    "current_period_start": "2023-11-07T05:31:56Z",
+    "current_period_end": "2023-11-07T05:31:56Z",
+    "trial_start": "2023-11-07T05:31:56Z",
+    "trial_end": "2023-11-07T05:31:56Z",
+    "cancel_at_period_end": true,
+    "canceled_at": "2023-11-07T05:31:56Z",
+    "started_at": "2023-11-07T05:31:56Z",
+    "ends_at": "2023-11-07T05:31:56Z",
+    "ended_at": "2023-11-07T05:31:56Z",
+    "customer_id": "<string>",
+    "product_id": "<string>",
+    "discount_id": "<string>",
+    "checkout_id": "<string>",
+    "customer_cancellation_reason": "customer_service",
+    "customer_cancellation_comment": "<string>",
+    "metadata": {},
+    "customer": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "metadata": {},
+      "email_verified": true,
+      "type": "individual",
+      "name": "John Doe",
+      "billing_address": {
+        "country": "AD",
+        "line1": "<string>",
+        "line2": "<string>",
+        "postal_code": "<string>",
+        "city": "<string>",
+        "state": "<string>"
+      },
+      "tax_id": {
+        "[0]": "<string>"
+      },
+      "organization_id": "<string>",
+      "deleted_at": "2023-11-07T05:31:56Z",
+      "avatar_url": "<string>",
+      "external_id": "usr_1337",
+      "email": "customer@example.com",
+      "locale": "<string>"
+    },
+    "product": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "trial_interval": "day",
+      "trial_interval_count": 123,
+      "name": "<string>",
+      "description": "<string>",
+      "visibility": "draft",
+      "recurring_interval": "day",
+      "recurring_interval_count": 123,
+      "is_recurring": true,
+      "is_archived": true,
+      "organization_id": "<string>",
+      "metadata": {},
+      "prices": [
+        {
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "id": "<string>",
+          "source": "catalog",
+          "amount_type": "<string>",
+          "price_currency": "<string>",
+          "tax_behavior": "location",
+          "is_archived": true,
+          "product_id": "<string>",
+          "type": "<string>",
+          "recurring_interval": "day",
+          "price_amount": 123,
+          "legacy": true
+        }
+      ],
+      "benefits": [
+        {
+          "id": "<string>",
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "type": "<string>",
+          "description": "<string>",
+          "selectable": true,
+          "deletable": true,
+          "is_deleted": true,
+          "organization_id": "<string>",
+          "metadata": {},
+          "properties": {
+            "note": "<string>"
+          }
+        }
+      ],
+      "medias": [
+        {
+          "id": "<string>",
+          "organization_id": "<string>",
+          "name": "<string>",
+          "path": "<string>",
+          "mime_type": "<string>",
+          "size": 123,
+          "storage_version": "<string>",
+          "checksum_etag": "<string>",
+          "checksum_sha256_base64": "<string>",
+          "checksum_sha256_hex": "<string>",
+          "last_modified_at": "2023-11-07T05:31:56Z",
+          "version": "<string>",
+          "service": "<string>",
+          "is_uploaded": true,
+          "created_at": "2023-11-07T05:31:56Z",
+          "size_readable": "<string>",
+          "public_url": "<string>"
+        }
+      ],
+      "attached_custom_fields": [
+        {
+          "custom_field_id": "<string>",
+          "custom_field": {
+            "created_at": "2023-11-07T05:31:56Z",
+            "modified_at": "2023-11-07T05:31:56Z",
+            "id": "<string>",
+            "metadata": {},
+            "type": "<string>",
+            "slug": "<string>",
+            "name": "<string>",
+            "organization_id": "<string>",
+            "properties": {
+              "form_label": "<string>",
+              "form_help_text": "<string>",
+              "form_placeholder": "<string>",
+              "textarea": true,
+              "min_length": 1073741823,
+              "max_length": 1073741823
+            }
+          },
+          "order": 123,
+          "required": true
+        }
+      ]
+    },
+    "discount": {
+      "duration": "once",
+      "type": "fixed",
+      "amount": 123,
+      "currency": "<string>",
+      "amounts": {},
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "metadata": {},
+      "name": "<string>",
+      "code": "<string>",
+      "starts_at": "2023-11-07T05:31:56Z",
+      "ends_at": "2023-11-07T05:31:56Z",
+      "max_redemptions": 123,
+      "redemptions_count": 123,
+      "organization_id": "<string>"
+    },
+    "prices": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "source": "catalog",
+        "amount_type": "<string>",
+        "price_currency": "<string>",
+        "tax_behavior": "location",
+        "is_archived": true,
+        "product_id": "<string>",
+        "type": "<string>",
+        "recurring_interval": "day",
+        "price_amount": 123,
+        "legacy": true
+      }
+    ],
+    "meters": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "consumed_units": 123,
+        "credited_units": 123,
+        "amount": 123,
+        "meter_id": "<string>",
+        "meter": {
+          "metadata": {},
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "id": "<string>",
+          "name": "<string>",
+          "unit": "scalar",
+          "filter": {
+            "conjunction": "and",
+            "clauses": [
+              {
+                "property": "<string>",
+                "operator": "eq",
+                "value": "<string>"
+              }
+            ]
+          },
+          "aggregation": {
+            "func": "count"
+          },
+          "organization_id": "<string>",
+          "custom_label": "<string>",
+          "custom_multiplier": 123,
+          "archived_at": "2023-11-07T05:31:56Z"
+        }
+      }
+    ],
+    "pending_update": {
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "applies_at": "2023-11-07T05:31:56Z",
+      "product_id": "<string>",
+      "seats": 123
+    },
+    "seats": 123,
+    "custom_field_data": {}
+  }
+}
+
+
+subscription.revoked
+
+{
+  "type": "<string>",
+  "timestamp": "2023-11-07T05:31:56Z",
+  "data": {
+    "created_at": "2023-11-07T05:31:56Z",
+    "modified_at": "2023-11-07T05:31:56Z",
+    "id": "<string>",
+    "amount": 123,
+    "currency": "<string>",
+    "recurring_interval": "day",
+    "recurring_interval_count": 123,
+    "status": "incomplete",
+    "current_period_start": "2023-11-07T05:31:56Z",
+    "current_period_end": "2023-11-07T05:31:56Z",
+    "trial_start": "2023-11-07T05:31:56Z",
+    "trial_end": "2023-11-07T05:31:56Z",
+    "cancel_at_period_end": true,
+    "canceled_at": "2023-11-07T05:31:56Z",
+    "started_at": "2023-11-07T05:31:56Z",
+    "ends_at": "2023-11-07T05:31:56Z",
+    "ended_at": "2023-11-07T05:31:56Z",
+    "customer_id": "<string>",
+    "product_id": "<string>",
+    "discount_id": "<string>",
+    "checkout_id": "<string>",
+    "customer_cancellation_reason": "customer_service",
+    "customer_cancellation_comment": "<string>",
+    "metadata": {},
+    "customer": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "metadata": {},
+      "email_verified": true,
+      "type": "individual",
+      "name": "John Doe",
+      "billing_address": {
+        "country": "AD",
+        "line1": "<string>",
+        "line2": "<string>",
+        "postal_code": "<string>",
+        "city": "<string>",
+        "state": "<string>"
+      },
+      "tax_id": {
+        "[0]": "<string>"
+      },
+      "organization_id": "<string>",
+      "deleted_at": "2023-11-07T05:31:56Z",
+      "avatar_url": "<string>",
+      "external_id": "usr_1337",
+      "email": "customer@example.com",
+      "locale": "<string>"
+    },
+    "product": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "trial_interval": "day",
+      "trial_interval_count": 123,
+      "name": "<string>",
+      "description": "<string>",
+      "visibility": "draft",
+      "recurring_interval": "day",
+      "recurring_interval_count": 123,
+      "is_recurring": true,
+      "is_archived": true,
+      "organization_id": "<string>",
+      "metadata": {},
+      "prices": [
+        {
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "id": "<string>",
+          "source": "catalog",
+          "amount_type": "<string>",
+          "price_currency": "<string>",
+          "tax_behavior": "location",
+          "is_archived": true,
+          "product_id": "<string>",
+          "type": "<string>",
+          "recurring_interval": "day",
+          "price_amount": 123,
+          "legacy": true
+        }
+      ],
+      "benefits": [
+        {
+          "id": "<string>",
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "type": "<string>",
+          "description": "<string>",
+          "selectable": true,
+          "deletable": true,
+          "is_deleted": true,
+          "organization_id": "<string>",
+          "metadata": {},
+          "properties": {
+            "note": "<string>"
+          }
+        }
+      ],
+      "medias": [
+        {
+          "id": "<string>",
+          "organization_id": "<string>",
+          "name": "<string>",
+          "path": "<string>",
+          "mime_type": "<string>",
+          "size": 123,
+          "storage_version": "<string>",
+          "checksum_etag": "<string>",
+          "checksum_sha256_base64": "<string>",
+          "checksum_sha256_hex": "<string>",
+          "last_modified_at": "2023-11-07T05:31:56Z",
+          "version": "<string>",
+          "service": "<string>",
+          "is_uploaded": true,
+          "created_at": "2023-11-07T05:31:56Z",
+          "size_readable": "<string>",
+          "public_url": "<string>"
+        }
+      ],
+      "attached_custom_fields": [
+        {
+          "custom_field_id": "<string>",
+          "custom_field": {
+            "created_at": "2023-11-07T05:31:56Z",
+            "modified_at": "2023-11-07T05:31:56Z",
+            "id": "<string>",
+            "metadata": {},
+            "type": "<string>",
+            "slug": "<string>",
+            "name": "<string>",
+            "organization_id": "<string>",
+            "properties": {
+              "form_label": "<string>",
+              "form_help_text": "<string>",
+              "form_placeholder": "<string>",
+              "textarea": true,
+              "min_length": 1073741823,
+              "max_length": 1073741823
+            }
+          },
+          "order": 123,
+          "required": true
+        }
+      ]
+    },
+    "discount": {
+      "duration": "once",
+      "type": "fixed",
+      "amount": 123,
+      "currency": "<string>",
+      "amounts": {},
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "metadata": {},
+      "name": "<string>",
+      "code": "<string>",
+      "starts_at": "2023-11-07T05:31:56Z",
+      "ends_at": "2023-11-07T05:31:56Z",
+      "max_redemptions": 123,
+      "redemptions_count": 123,
+      "organization_id": "<string>"
+    },
+    "prices": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "source": "catalog",
+        "amount_type": "<string>",
+        "price_currency": "<string>",
+        "tax_behavior": "location",
+        "is_archived": true,
+        "product_id": "<string>",
+        "type": "<string>",
+        "recurring_interval": "day",
+        "price_amount": 123,
+        "legacy": true
+      }
+    ],
+    "meters": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "consumed_units": 123,
+        "credited_units": 123,
+        "amount": 123,
+        "meter_id": "<string>",
+        "meter": {
+          "metadata": {},
+          "created_at": "2023-11-07T05:31:56Z",
+          "modified_at": "2023-11-07T05:31:56Z",
+          "id": "<string>",
+          "name": "<string>",
+          "unit": "scalar",
+          "filter": {
+            "conjunction": "and",
+            "clauses": [
+              {
+                "property": "<string>",
+                "operator": "eq",
+                "value": "<string>"
+              }
+            ]
+          },
+          "aggregation": {
+            "func": "count"
+          },
+          "organization_id": "<string>",
+          "custom_label": "<string>",
+          "custom_multiplier": 123,
+          "archived_at": "2023-11-07T05:31:56Z"
+        }
+      }
+    ],
+    "pending_update": {
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "applies_at": "2023-11-07T05:31:56Z",
+      "product_id": "<string>",
+      "seats": 123
+    },
+    "seats": 123,
+    "custom_field_data": {}
+  }
+}
+
+
+order.paid
+
+{
+  "type": "<string>",
+  "timestamp": "2023-11-07T05:31:56Z",
+  "data": {
+    "id": "<string>",
+    "created_at": "2023-11-07T05:31:56Z",
+    "modified_at": "2023-11-07T05:31:56Z",
+    "status": "pending",
+    "paid": true,
+    "subtotal_amount": 123,
+    "discount_amount": 123,
+    "net_amount": 123,
+    "tax_amount": 123,
+    "total_amount": 123,
+    "applied_balance_amount": 123,
+    "due_amount": 123,
+    "refunded_amount": 123,
+    "refunded_tax_amount": 123,
+    "currency": "<string>",
+    "billing_reason": "purchase",
+    "billing_name": "<string>",
+    "billing_address": {
+      "country": "AD",
+      "line1": "<string>",
+      "line2": "<string>",
+      "postal_code": "<string>",
+      "city": "<string>",
+      "state": "<string>"
+    },
+    "invoice_number": "<string>",
+    "is_invoice_generated": true,
+    "customer_id": "<string>",
+    "product_id": "<string>",
+    "discount_id": "<string>",
+    "subscription_id": "<string>",
+    "checkout_id": "<string>",
+    "metadata": {},
+    "platform_fee_amount": 123,
+    "platform_fee_currency": "usd",
+    "customer": {
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "metadata": {},
+      "email_verified": true,
+      "type": "individual",
+      "name": "John Doe",
+      "billing_address": {
+        "country": "AD",
+        "line1": "<string>",
+        "line2": "<string>",
+        "postal_code": "<string>",
+        "city": "<string>",
+        "state": "<string>"
+      },
+      "tax_id": {
+        "[0]": "<string>"
+      },
+      "organization_id": "<string>",
+      "deleted_at": "2023-11-07T05:31:56Z",
+      "avatar_url": "<string>",
+      "external_id": "usr_1337",
+      "email": "customer@example.com",
+      "locale": "<string>"
+    },
+    "product": {
+      "metadata": {},
+      "id": "<string>",
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "trial_interval": "day",
+      "trial_interval_count": 123,
+      "name": "<string>",
+      "description": "<string>",
+      "visibility": "draft",
+      "recurring_interval": "day",
+      "recurring_interval_count": 123,
+      "is_recurring": true,
+      "is_archived": true,
+      "organization_id": "<string>"
+    },
+    "discount": {
+      "duration": "once",
+      "type": "fixed",
+      "amount": 123,
+      "currency": "<string>",
+      "amounts": {},
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "metadata": {},
+      "name": "<string>",
+      "code": "<string>",
+      "starts_at": "2023-11-07T05:31:56Z",
+      "ends_at": "2023-11-07T05:31:56Z",
+      "max_redemptions": 123,
+      "redemptions_count": 123,
+      "organization_id": "<string>"
+    },
+    "subscription": {
+      "metadata": {},
+      "created_at": "2023-11-07T05:31:56Z",
+      "modified_at": "2023-11-07T05:31:56Z",
+      "id": "<string>",
+      "amount": 123,
+      "currency": "<string>",
+      "recurring_interval": "day",
+      "recurring_interval_count": 123,
+      "status": "incomplete",
+      "current_period_start": "2023-11-07T05:31:56Z",
+      "current_period_end": "2023-11-07T05:31:56Z",
+      "trial_start": "2023-11-07T05:31:56Z",
+      "trial_end": "2023-11-07T05:31:56Z",
+      "cancel_at_period_end": true,
+      "canceled_at": "2023-11-07T05:31:56Z",
+      "started_at": "2023-11-07T05:31:56Z",
+      "ends_at": "2023-11-07T05:31:56Z",
+      "ended_at": "2023-11-07T05:31:56Z",
+      "customer_id": "<string>",
+      "product_id": "<string>",
+      "discount_id": "<string>",
+      "checkout_id": "<string>",
+      "customer_cancellation_reason": "customer_service",
+      "customer_cancellation_comment": "<string>",
+      "seats": 123
+    },
+    "items": [
+      {
+        "created_at": "2023-11-07T05:31:56Z",
+        "modified_at": "2023-11-07T05:31:56Z",
+        "id": "<string>",
+        "label": "<string>",
+        "amount": 123,
+        "tax_amount": 123,
+        "proration": true,
+        "product_price_id": "<string>"
+      }
+    ],
+    "description": "<string>",
+    "seats": 123,
+    "custom_field_data": {}
+  }
+}

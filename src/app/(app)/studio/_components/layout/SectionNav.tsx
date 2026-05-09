@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from 'react';
 import { MEDIA_TABS } from '@/app/(app)/studio/_lib/data';
+import { TbLayoutSidebarFilled, TbLayoutSidebarRightFilled } from 'react-icons/tb';
 import { Icon } from '@/app/(app)/studio/_components/ui/Icon';
 import { useAuth } from '@/lib/auth/AuthProvider';
 
@@ -26,7 +27,7 @@ export function SectionNav({
   section,
   onSection,
 }: SectionNavProps) {
-  const { user, openAuthModal, signOut } = useAuth();
+  const { user, signOut } = useAuth();
 
   const [studioOpen, setStudioOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -49,7 +50,10 @@ export function SectionNav({
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
-          <Icon name={collapsed ? 'keyboard_double_arrow_right' : 'keyboard_double_arrow_left'} />
+          {collapsed
+            ? <TbLayoutSidebarRightFilled size={20} color="var(--text-secondary)" />
+            : <TbLayoutSidebarFilled size={20} color="var(--text-secondary)" />
+          }
         </button>
       </div>
 
@@ -71,7 +75,6 @@ export function SectionNav({
             <button
               className="nav__item nav__item--studio"
               data-active={section === 'studio'}
-              data-children-active={section === 'studio' && !collapsed}
               onClick={() => {
                 onSection && onSection('studio');
                 setStudioOpen(true);
@@ -80,13 +83,13 @@ export function SectionNav({
             >
               <Icon name="auto_awesome" />
               <span className="nav__item-label">Studio</span>
-              {!collapsed && section === 'studio' && (
+              {!collapsed && (
                 <span
                   className="nav__chevron"
-                  data-open={studioOpen}
+                  data-open={section === 'studio' && studioOpen}
                   onClick={(e) => { e.stopPropagation(); setStudioOpen(o => !o); }}
                 >
-                  <Icon name="expand_more" />
+                  <Icon name="chevron_right" />
                 </span>
               )}
             </button>
@@ -194,10 +197,12 @@ export function SectionNav({
             onMouseLeave={collapsed ? hideTip : undefined}
           >
             <span className="nav__avatar">
-              {user?.email ? user.email.slice(0, 2).toUpperCase() : <span className="material-symbols-outlined" style={{ fontSize: '16px', marginLeft: 0 }}>person</span>}
+              {(user?.user_metadata?.full_name ?? user?.email)
+                ? (user?.user_metadata?.full_name ?? user?.email ?? '').slice(0, 2).toUpperCase()
+                : <span className="material-symbols-outlined" style={{ fontSize: '16px', marginLeft: 0 }}>person</span>}
             </span>
             <span className="nav__item-label">
-              {user?.email?.split('@')[0] ?? 'Guest'}
+              {user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? user?.email ?? 'Guest'}
             </span>
             {!collapsed && <Icon name="more_horiz" />}
           </button>
@@ -207,6 +212,7 @@ export function SectionNav({
       {tip && (
         <div
           className="nav__tooltip"
+          role="tooltip"
           style={{ top: tip.top, left: tip.left }}
         >
           {tip.label}

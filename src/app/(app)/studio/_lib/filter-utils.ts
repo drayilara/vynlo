@@ -1,5 +1,5 @@
 import type { Filters, Asset, UploadItem, ProjectItem } from './types';
-import { MODELS_IMAGE, MODELS_VIDEO } from './data';
+import { MODELS_IMAGE, MODELS_VIDEO, MODELS_LIPSYNC } from './data';
 
 export const DATE_PRESETS = [
   { id: 'all',    label: 'All time' },
@@ -15,11 +15,14 @@ export const TYPE_OPTS = [
   { id: 'video',  label: 'Videos' },
 ] as const;
 
-export const MODEL_OPTS = [
-  { id: 'all', label: 'All models' },
-  ...MODELS_IMAGE.map(m => ({ id: m.id, label: m.name })),
-  ...MODELS_VIDEO.map(m => ({ id: m.id, label: m.name })),
-] as const;
+export const MODEL_OPTS = (() => {
+  const seen = new Set<string>();
+  const opts: { id: string; label: string }[] = [{ id: 'all', label: 'All models' }];
+  for (const m of [...MODELS_IMAGE, ...MODELS_VIDEO, ...MODELS_LIPSYNC]) {
+    if (!seen.has(m.id)) { seen.add(m.id); opts.push({ id: m.id, label: m.name }); }
+  }
+  return opts;
+})();
 
 export const DATE_LABEL: Record<string, string> = Object.fromEntries(
   DATE_PRESETS.map((d) => [d.id, d.label]),

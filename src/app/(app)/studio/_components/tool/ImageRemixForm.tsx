@@ -2,6 +2,14 @@
 
 import { useState } from 'react';
 import type { RemixState } from '@/app/(app)/studio/_lib/types';
+import { useActors } from '@/app/(app)/studio/_lib/use-actors';
+import dynamic from 'next/dynamic';
+
+const ActorPickerModal = dynamic(
+  () => import('../modal/ActorPickerModal').then(m => ({ default: m.ActorPickerModal })),
+  { ssr: false }
+);
+import { ImagePreviewModal } from '../ui/ImagePreviewModal';
 import { getModelConfig, getModelDefaults, getModelsForCapability } from '@/app/(app)/studio/_lib/model-config';
 import { FieldLabel } from '../ui/FieldLabel';
 import { RichPicker } from '../ui/RichPicker';
@@ -37,6 +45,9 @@ const PICKER_OPTIONS = buildPickerOptions();
 
 export function ImageRemixForm({ state, set }: ImageRemixFormProps) {
   const [expanded, setExpanded] = useState(false);
+  const [actorPickerOpen, setActorPickerOpen] = useState(false);
+  const { systemActors, userActors, favoriteIds, toggleFavorite, uploadActor, deleteActor, renameActor } = useActors();
+  const [previewSrc, setPreviewSrc] = useState<string | null>(null);
 
   const effectiveModel = state.model === 'auto' ? 'nano-banana-2' : state.model;
   const config = getModelConfig(effectiveModel, 'image.edit');
@@ -94,12 +105,15 @@ export function ImageRemixForm({ state, set }: ImageRemixFormProps) {
         {sources.length > 0 && (
           <div className="remix-thumbs">
             {sources.map((src, i) => (
-              <div key={`${src}-${i}`} className="remix-thumb">
+              <div key={`${src}-${i}`} className="remix-thumb" onClick={() => setPreviewSrc(src)}>
                 <img src={src} alt="" />
+                <span className="remix-thumb__zoom">
+                  <Icon name="open_in_full" size={14} />
+                </span>
                 <button
                   type="button"
                   className="remix-thumb__remove"
-                  onClick={() => removeSource(i)}
+                  onClick={(e) => { e.stopPropagation(); removeSource(i); }}
                 >
                   <Icon name="close" />
                 </button>
@@ -108,6 +122,12 @@ export function ImageRemixForm({ state, set }: ImageRemixFormProps) {
           </div>
         )}
 
+        <ImagePreviewModal
+          open={!!previewSrc}
+          onOpenChange={(open) => { if (!open) setPreviewSrc(null); }}
+          src={previewSrc}
+        />
+
         {/* Upload zone for adding more */}
         {canAddMore && (
           <UploadZone
@@ -115,6 +135,7 @@ export function ImageRemixForm({ state, set }: ImageRemixFormProps) {
             sub={<>{acceptStr} up to {maxSizeMb}MB &middot; <span className="upload__link">browse</span> or drag from assets</>}
             slotId="remix.source"
             onAsset={(a) => addSource(a.src)}
+            onBrowseActors={() => setActorPickerOpen(true)}
           />
         )}
       </div>
@@ -178,6 +199,19 @@ export function ImageRemixForm({ state, set }: ImageRemixFormProps) {
           onChange={v => handleControlChange(key, v)}
         />
       ))}
+
+      <ActorPickerModal
+        open={actorPickerOpen}
+        onOpenChange={setActorPickerOpen}
+        actors={systemActors}
+        userActors={userActors}
+        favoriteIds={favoriteIds}
+        onToggleFavorite={toggleFavorite}
+        onUploadActor={uploadActor}
+        onDeleteActor={deleteActor}
+        onRenameActor={renameActor}
+        onSelect={(actor) => addSource(actor.image_url)}
+      />
     </>
   );
 }

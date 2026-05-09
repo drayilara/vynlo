@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
-import { signStorageUrl } from '@/lib/supabase/sign-url';
+import { resolveResultUrl } from '@/lib/supabase/sign-url';
 
 export async function GET(
   _req: NextRequest,
@@ -39,25 +39,33 @@ export async function GET(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  // Sign all result_url and cover_url in parallel
-  const signed = await Promise.all(
-    items.map(async (item) => {
-      const [signedResult, signedCover] = await Promise.all([
-        signStorageUrl(item.result_url, service),
-        item.cover_url ? signStorageUrl(item.cover_url, service) : Promise.resolve(null),
-      ]);
-      return {
-        id: item.id,
-        result_url: signedResult,
-        cover_url: signedCover,
-        result_type: item.result_type,
-        prompt: item.prompt,
-        model_id: item.model_id,
-        job_created_at: item.job_created_at,
-        created_at: item.created_at,
-      };
-    }),
-  );
+  // Look up credit_cost from jobs table
+  const jobIds = items.map(i => i.job_id).filter(Boolean);
+  const creditMap = new Map<string, number>();
+  if (jobIds.length > 0) {
+    const { data: jobs } = await service
+      .from('jobs')
+      .select('id, credit_cost')
+      .in('id', jobIds);
+    if (jobs) {
+      for (const j of jobs) {
+        if (j.credit_cost != null) creditMap.set(j.id, j.credit_cost);
+      }
+    }
+  }
+
+  // Resolve all result_url and cover_url to public format
+  const signed = items.map(item => ({
+    id: item.id,
+    result_url: resolveResultUrl(item.result_url),
+    cover_url: item.cover_url ? resolveResultUrl(item.cover_url) : null,
+    result_type: item.result_type,
+    prompt: item.prompt,
+    model_id: item.model_id,
+    credit_cost: creditMap.get(item.job_id) ?? null,
+    job_created_at: item.job_created_at,
+    created_at: item.created_at,
+  }));
 
   return NextResponse.json({
     project_id: projectId,

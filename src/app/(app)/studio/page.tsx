@@ -5,7 +5,6 @@ import type { Asset } from './_lib/types';
 import type { JobRow } from '@/lib/job-engine/types';
 import { useStudio } from './_lib/studio-context';
 import { useAssetPipe } from './_lib/use-asset-pipe';
-import { useAuth } from '@/lib/auth/AuthProvider';
 import { useSubmitJob, useActiveJobs, useJobHistory } from './_lib/use-jobs';
 import {
   buildImageCreatePayload,
@@ -19,6 +18,7 @@ import { validate } from './_lib/validation';
 import { GENERATION_LIMITS, MODELS_LIPSYNC } from './_lib/data';
 import { getCreditCost } from './_lib/credit-config';
 import { LIPSYNC_MAX_AUDIO, getCompatibleModelIds } from './_lib/lipsync-constraints';
+import { Modal, ModalTitle } from './_components/ui/Modal';
 import { AudioModelMismatchModal } from './_components/modal/AudioModelMismatchModal';
 import { DraftQualityMismatchModal } from './_components/modal/DraftQualityMismatchModal';
 import { getModelCaps } from './_lib/video-utils';
@@ -30,10 +30,10 @@ import { Output } from './_components/output/Output';
 import { useBillingModal } from '@/lib/billing/use-billing-modal';
 import { BuyCreditsModal } from './_components/billing/BuyCreditsModal';
 import { PlanSelectionModal } from './_components/billing/PlanSelectionModal';
+import { useActors } from './_lib/use-actors';
 
 export default function StudioPage() {
   const { collapsed, media } = useStudio();
-  const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
   const { submitJob } = useSubmitJob();
   const { history, hasMore, loading: historyLoading, loadMore, refresh: refreshHistory, removeItem: removeHistoryItem } = useJobHistory();
@@ -47,6 +47,57 @@ export default function StudioPage() {
   const showResultsRef = useRef<(() => void) | null>(null);
   const billing = useBillingModal();
   const { checkAndGenerate } = billing;
+  const { uploadActor, isAdmin } = useActors();
+  const pendingEvent = useStudioFormStore(s => s.pendingEvent);
+  const [showWelcome, setShowWelcome] = useState(false);
+  const [systemActorAsset, setSystemActorAsset] = useState<Asset | null>(null);
+  const [systemActorForm, setSystemActorForm] = useState({ name: '', gender: 'female', age_range: '25-35', vertical: 'beauty' });
+  const [systemActorSaving, setSystemActorSaving] = useState(false);
+
+  // Activation handoff — show welcome modal when arriving from activation flow
+  useEffect(() => {
+    if (pendingEvent === 'activation-handoff') {
+      setShowWelcome(true);
+      useStudioFormStore.getState().clearEvent();
+    }
+  }, [pendingEvent]);
+
+  const handleSaveAsActor = useCallback(async (asset: Asset) => {
+    try {
+      const res = await fetch(asset.src);
+      const blob = await res.blob();
+      const ext = asset.src.split('.').pop()?.split('?')[0] || 'jpg';
+      const file = new File([blob], `actor.${ext}`, { type: blob.type });
+      await uploadActor(file);
+      showToast('Saved as actor', 'success');
+    } catch {
+      showToast('Failed to save as actor', 'error');
+    }
+  }, [uploadActor, showToast]);
+
+  const handleSaveAsSystemActor = useCallback((asset: Asset) => {
+    setSystemActorAsset(asset);
+    setSystemActorForm({ name: '', gender: 'female', age_range: '25-35', vertical: 'beauty' });
+  }, []);
+
+  const submitSystemActor = useCallback(async () => {
+    if (!systemActorAsset) return;
+    setSystemActorSaving(true);
+    try {
+      const res = await fetch('/api/admin/actors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image_url: systemActorAsset.src, ...systemActorForm }),
+      });
+      if (!res.ok) throw new Error();
+      showToast('Saved as system actor', 'success');
+      setSystemActorAsset(null);
+    } catch {
+      showToast('Failed to save system actor', 'error');
+    } finally {
+      setSystemActorSaving(false);
+    }
+  }, [systemActorAsset, systemActorForm, showToast]);
 
   // Dismiss a failed job: optimistic UI removal + persist to DB
   const handleDismissJob = useCallback((jobId: string) => {
@@ -87,7 +138,7 @@ export default function StudioPage() {
   }, [storePatchForm]);
 
   // Tool pane resize
-  const TOOL_MIN = 320;
+  const TOOL_MIN = 380;
   const TOOL_MAX = 640;
   const [dragging, setDragging] = useState(false);
 
@@ -287,12 +338,8 @@ export default function StudioPage() {
     }
   }); // intentionally no deps — fires once after the re-render from setMismatch(null)
 
-  // Gate generate behind auth + billing + switch to results pane
+  // Gate generate behind billing + switch to results pane
   const handleGenerate = useCallback(() => {
-    if (!user) {
-      openAuthModal();
-      return;
-    }
     showResultsRef.current?.();
     // creditCost is computed inside generate(), but we need it for the gate.
     // Read it from the form store directly (same pattern as generate()).
@@ -310,7 +357,7 @@ export default function StudioPage() {
       cost = getCreditCost(f.lipsync.model || 'seedance2', 'lipsync', { resolution: f.lipsync.resolution, draft: f.lipsync.draftMode, duration: f.lipsync.audioConfig?.duration });
     }
     checkAndGenerate(cost * numGenerations, generate);
-  }, [user, openAuthModal, generate, media, editTool, checkAndGenerate, numGenerations]);
+  }, [generate, media, editTool, checkAndGenerate, numGenerations]);
 
   // Derive mismatch modal data during render (rerender-derived-state-no-effect)
   const mismatchCurrentModel = mismatch ? MODELS_LIPSYNC.find(m => m.id === mismatch.modelId) : undefined;
@@ -363,6 +410,9 @@ export default function StudioPage() {
         onLoadMore={loadMore}
         useAssetIn={useAssetIn}
         onDeleteAsset={deleteAsset}
+        onSaveAsActor={handleSaveAsActor}
+        onSaveAsSystemActor={isAdmin ? handleSaveAsSystemActor : undefined}
+        isAdmin={isAdmin}
         showResultsRef={showResultsRef}
       />
       {mismatch ? (
@@ -397,6 +447,67 @@ export default function StudioPage() {
         lockedCredits={billing.billingState?.type === 'trial_locked' ? billing.billingState.trial.credits : undefined}
         workspaceId={billing.workspaceId}
       />
+
+      {/* ── Save as system actor modal ── */}
+      <Modal open={!!systemActorAsset} onOpenChange={(o) => { if (!o) setSystemActorAsset(null); }} width={380}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <ModalTitle className="vc-modal__title">Save as system actor</ModalTitle>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 500, color: 'var(--fg-2)' }}>
+            Name
+            <input type="text" className="actor-picker__name-input" placeholder="e.g. Mia" value={systemActorForm.name} onChange={e => setSystemActorForm(f => ({ ...f, name: e.target.value }))} autoFocus />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 500, color: 'var(--fg-2)' }}>
+            Gender
+            <select className="actor-picker__name-input" value={systemActorForm.gender} onChange={e => setSystemActorForm(f => ({ ...f, gender: e.target.value }))}>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 500, color: 'var(--fg-2)' }}>
+            Age range
+            <select className="actor-picker__name-input" value={systemActorForm.age_range} onChange={e => setSystemActorForm(f => ({ ...f, age_range: e.target.value }))}>
+              <option value="18-25">18-25</option>
+              <option value="25-35">25-35</option>
+              <option value="35+">35+</option>
+            </select>
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 500, color: 'var(--fg-2)' }}>
+            Niche
+            <select className="actor-picker__name-input" value={systemActorForm.vertical} onChange={e => setSystemActorForm(f => ({ ...f, vertical: e.target.value }))}>
+              <option value="beauty">Beauty</option>
+              <option value="fitness">Fitness</option>
+              <option value="fashion">Fashion</option>
+              <option value="professional">Professional</option>
+            </select>
+          </label>
+          <div className="vc-modal__actions">
+            <button type="button" className="vc-modal__btn vc-modal__btn--ghost" onClick={() => setSystemActorAsset(null)}>Cancel</button>
+            <button type="button" className="vc-modal__btn vc-modal__btn--primary" onClick={submitSystemActor} disabled={systemActorSaving || !systemActorForm.name}>
+              {systemActorSaving ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* ── Activation handoff welcome modal ── */}
+      <Modal open={showWelcome} onOpenChange={setShowWelcome} width={420}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 16, padding: '24px 0 8px' }}>
+          <ModalTitle className="vc-modal__title">Welcome to Studio</ModalTitle>
+          <p style={{ color: 'var(--fg-2)', fontSize: 14, lineHeight: 1.5, margin: 0 }}>
+            We&apos;ve set up everything for you.
+            <br />
+            Hit <strong style={{ color: 'var(--fg)' }}>Generate</strong> to create your video.
+          </p>
+          <button
+            type="button"
+            className="activation__btn-next"
+            style={{ width: '100%', marginTop: 8 }}
+            onClick={() => setShowWelcome(false)}
+          >
+            Got it
+          </button>
+        </div>
+      </Modal>
     </>
   );
 }
