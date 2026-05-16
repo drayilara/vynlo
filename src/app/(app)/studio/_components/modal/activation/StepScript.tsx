@@ -31,7 +31,7 @@ export function StepScript({ value, onChange, loading, onRegenerate }: StepScrip
         className="activation__script-box"
         value={value}
         onChange={e => onChange(e.target.value)}
-        rows={4}
+        rows={10}
         disabled={loading}
         placeholder={loading ? 'Generating script...' : ''}
       />
@@ -42,4 +42,3 @@ export function StepScript({ value, onChange, loading, onRegenerate }: StepScrip
     </div>
   );
 }
-

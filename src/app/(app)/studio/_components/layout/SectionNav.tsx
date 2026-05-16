@@ -15,6 +15,7 @@ interface SectionNavProps {
   creditsLoading?: boolean;
   section: string;
   onSection: (s: string) => void;
+  showLogo?: boolean;
 }
 
 export function SectionNav({
@@ -26,6 +27,7 @@ export function SectionNav({
   creditsLoading,
   section,
   onSection,
+  showLogo,
 }: SectionNavProps) {
   const { user, signOut } = useAuth();
 
@@ -43,6 +45,11 @@ export function SectionNav({
   return (
     <aside className="nav">
       <div className="nav__top">
+        {showLogo && (
+          <span className="topbar__logo" aria-hidden="true">
+            V<span className="y">y</span>nlo
+          </span>
+        )}
         <button
           className="nav__toggle"
           onClick={onToggle}

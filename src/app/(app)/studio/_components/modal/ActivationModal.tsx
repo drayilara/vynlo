@@ -486,8 +486,8 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
         <div className="activation__close-confirm">
           <p>If you close this dialog, your progress in the flow won&apos;t be saved.</p>
           <div className="activation__close-confirm-actions">
-            <button type="button" className="btn-secondary" onClick={() => setShowCloseConfirm(false)}>Stay</button>
-            <button type="button" className="btn-danger" onClick={closeAndReset}>Close</button>
+            <button type="button" className="btn-secondary" onClick={closeAndReset}>Close</button>
+            <button type="button" className="btn-primary-sm" onClick={() => setShowCloseConfirm(false)}>Stay</button>
           </div>
         </div>
       )}

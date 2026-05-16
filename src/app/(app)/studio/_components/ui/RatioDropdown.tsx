@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
 import { Icon } from './Icon';
 
 /* Ratio / quality → context label mapping */
@@ -54,9 +56,13 @@ interface RatioDropdownProps {
 }
 
 export function RatioDropdown({ options, value, onChange, icon, grouped }: RatioDropdownProps) {
+  const { isMobile } = useStudio();
   const [open, setOpen] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const portalRef = useRef<HTMLDivElement>(null);
+  const portalStyleRef = useRef<React.CSSProperties>({});
   const current = options.find(o => o.value === value);
   const context = RATIO_CONTEXT[value] ?? '';
   const box = ratioToBox(value);
@@ -75,18 +81,41 @@ export function RatioDropdown({ options, value, onChange, icon, grouped }: Ratio
 
   useEffect(() => {
     const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        if (portalRef.current?.contains(e.target as Node)) return;
+        setOpen(false);
+      }
     };
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
   }, []);
+
+  // Close on scroll (mobile portal detaches from trigger)
+  useEffect(() => {
+    if (!open || !isMobile) return;
+    const scroller = triggerRef.current?.closest('.tool__body') ?? window;
+    const h = () => setOpen(false);
+    scroller.addEventListener('scroll', h, { passive: true });
+    return () => scroller.removeEventListener('scroll', h);
+  }, [open, isMobile]);
 
   const handleToggle = () => {
     const willOpen = !open;
     setOpen(willOpen);
     if (!willOpen) setShowOthers(false);
     else if (selectedInOthers) setShowOthers(true);
-    if (willOpen && ref.current) {
+    if (willOpen && isMobile && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      portalStyleRef.current = {
+        position: 'fixed',
+        top: rect.bottom + 4,
+        left: 16,
+        right: 16,
+        maxHeight: `calc(100vh - ${rect.bottom + 4 + 120}px)`,
+        zIndex: 500,
+      };
+    }
+    if (willOpen && !isMobile && ref.current) {
       requestAnimationFrame(() => {
         const panel = ref.current?.querySelector('.ratio-dropdown__panel');
         if (panel) {
@@ -124,9 +153,36 @@ export function RatioDropdown({ options, value, onChange, icon, grouped }: Ratio
     );
   };
 
+  const panelContent = (
+    <>
+      {useGrouping ? (
+        <>
+          <div className="ratio-dropdown__group-label">Most used</div>
+          {mostUsed.map(renderItem)}
+          {others.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="ratio-dropdown__others-toggle"
+                onClick={() => setShowOthers(v => !v)}
+              >
+                <span>Others</span>
+                <Icon name={showOthers ? 'expand_less' : 'expand_more'} />
+              </button>
+              {showOthers && others.map(renderItem)}
+            </>
+          )}
+        </>
+      ) : (
+        options.map(renderItem)
+      )}
+    </>
+  );
+
   return (
     <div className="ratio-dropdown" ref={ref}>
       <button
+        ref={triggerRef}
         type="button"
         className="ratio-dropdown__trigger"
         onClick={handleToggle}
@@ -147,41 +203,19 @@ export function RatioDropdown({ options, value, onChange, icon, grouped }: Ratio
         <Icon name="expand_more" className="ratio-dropdown__chevron" />
       </button>
 
-      {open && (
+      {open && !isMobile && (
         <div className="ratio-dropdown__panel">
-          {useGrouping ? (
-            <>
-              <div className="ratio-dropdown__group-label">Most used</div>
-              {mostUsed.map(renderItem)}
-              {others.length > 0 && (
-                <>
-                  <button
-                    type="button"
-                    className="ratio-dropdown__others-toggle"
-                    onClick={() => {
-                      const willShow = !showOthers;
-                      setShowOthers(willShow);
-                      if (willShow && ref.current) {
-                        requestAnimationFrame(() => {
-                          const panel = ref.current?.querySelector('.ratio-dropdown__panel');
-                          if (panel) {
-                            (panel as HTMLElement).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-                          }
-                        });
-                      }
-                    }}
-                  >
-                    <span>Others</span>
-                    <Icon name={showOthers ? 'expand_less' : 'expand_more'} />
-                  </button>
-                  {showOthers && others.map(renderItem)}
-                </>
-              )}
-            </>
-          ) : (
-            options.map(renderItem)
-          )}
+          {panelContent}
         </div>
+      )}
+
+      {open && isMobile && createPortal(
+        <div ref={portalRef} className="ratio-dropdown__portal" style={portalStyleRef.current}>
+          <div className="ratio-dropdown__panel ratio-dropdown__panel--portal">
+            {panelContent}
+          </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

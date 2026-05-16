@@ -27,11 +27,34 @@ export function useBillingState(
   workspaceId: string | null,
   swrConfig?: { refreshInterval?: number },
 ) {
+  const FORCE_TRIAL = false;
+
   const { data, mutate, isLoading, error } = useSWR<BillingStateData>(
     workspaceId ? billingStateKey(workspaceId) : null,
     fetcher,
     swrConfig,
   )
+
+  if (FORCE_TRIAL) {
+    return {
+      state: {
+        type: 'trial_active' as const,
+        trial: {
+          workspace_id: workspaceId ?? '',
+          credits: 50,
+          status: 'active' as const,
+          first_video_generated: false,
+          expires_at: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+          redeemed_at: null,
+          created_at: new Date().toISOString(),
+        },
+      },
+      balance: 50,
+      isLoading: false,
+      error: undefined,
+      mutate,
+    };
+  }
 
   return {
     state: data?.state ?? null,

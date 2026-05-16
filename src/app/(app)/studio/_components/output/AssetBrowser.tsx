@@ -110,13 +110,8 @@ export function AssetBrowser({ mode, onClose, onOpen, onUseAssetIn, filters }: A
                 type="button"
                 onClick={() => onOpen?.({ _navProject: p.project_id } as unknown as Asset)}
               >
-                <div className="asset-browser__project-cover">
-                  {(p.thumbs ?? []).slice(0, 3).map((t, i) => (
-                    <img key={i} src={t} alt="" />
-                  ))}
-                  {Array.from({ length: Math.max(0, 3 - (p.thumbs?.length ?? 0)) }, (_, i) => (
-                    <div key={`empty-${i}`} style={{ background: 'var(--surface-low)', width: '100%', height: '100%' }} />
-                  ))}
+                <div className="asset-browser__project-cover asset-browser__project-cover--folder">
+                  <Icon name="folder" />
                 </div>
                 <div className="asset-browser__project-meta">
                   <span className="asset-browser__project-name">{capitalize(p.project_name)}</span>

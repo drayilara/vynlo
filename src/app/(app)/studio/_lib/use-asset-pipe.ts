@@ -13,7 +13,7 @@ import type { Asset } from './types';
  * When called outside /studio, navigates there after setting state.
  */
 export function useAssetPipe() {
-  const { setMedia } = useStudio();
+  const { setMedia, isMobile, setMobilePanel } = useStudio();
   const storeSetTool = useStudioFormStore(s => s.setTool);
   const storePatchForm = useStudioFormStore(s => s.patchForm);
   const router = useRouter();
@@ -33,9 +33,14 @@ export function useAssetPipe() {
       storePatchForm(route.formKey, { [route.field]: asset.src, sourceName: asset.name });
     }
 
+    // On mobile, switch to the Create tab so the user sees the populated form
+    if (isMobile) {
+      setMobilePanel('create');
+    }
+
     // Navigate to studio if not already there
     if (!window.location.pathname.includes('/studio')) {
       router.push('/studio');
     }
-  }, [setMedia, storeSetTool, storePatchForm, router]);
+  }, [setMedia, isMobile, setMobilePanel, storeSetTool, storePatchForm, router]);
 }

@@ -4,6 +4,7 @@ import { useState, useRef, useMemo, useCallback } from 'react';
 import { Modal, ModalTitle } from '../ui/Modal';
 import { Icon } from '../ui/Icon';
 import { ImagePreviewModal } from '../ui/ImagePreviewModal';
+import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
 import type { UserActor } from '@/app/(app)/studio/_lib/use-actors';
 
 const capitalize = (s: string | null | undefined): string =>
@@ -101,11 +102,13 @@ export function ActorPickerModal({
   userActors = EMPTY_USER_ACTORS, favoriteIds, onToggleFavorite,
   onUploadActor, onDeleteActor, onRenameActor,
 }: ActorPickerModalProps) {
+  const { isMobile } = useStudio();
   const [view, setView] = useState<View>('library');
   const [gender, setGender] = useState<Set<string>>(() => new Set());
   const [niche, setNiche] = useState<Set<string>>(() => new Set());
   const [age, setAge] = useState<Set<string>>(() => new Set());
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   // Upload flow
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -176,39 +179,63 @@ export function ActorPickerModal({
     }
   }, [deleteTarget, onDeleteActor]);
 
+  const activeFilterCount = gender.size + niche.size + age.size;
+
+  const navItems = (
+    <>
+      <button type="button" className="actor-picker__nav-item" data-active={view === 'library' || undefined} onClick={() => setView('library')}>
+        <Icon name="groups" />
+        <span>All Vynlo Actors</span>
+      </button>
+      <button type="button" className="actor-picker__nav-item" data-active={view === 'my-actors' || undefined} onClick={() => setView('my-actors')}>
+        <Icon name="person_add" />
+        <span>My actors</span>
+      </button>
+      <button type="button" className="actor-picker__nav-item" data-active={view === 'favorites' || undefined} onClick={() => setView('favorites')}>
+        <Icon name="favorite" />
+        <span>Favorites</span>
+      </button>
+    </>
+  );
+
+  const filterRows = (
+    <div className="actor-picker__filters">
+      <FilterRow label="Gender" options={GENDER_OPTIONS} value={gender} onChange={handleFilterChange(setGender)} />
+      <FilterRow label="Niche" options={NICHE_OPTIONS} value={niche} onChange={handleFilterChange(setNiche)} />
+      <FilterRow label="Age" options={AGE_OPTIONS} value={age} onChange={handleFilterChange(setAge)} />
+    </div>
+  );
+
   return (
     <>
     <Modal open={open} onOpenChange={onOpenChange} width={920}>
       <div className="actor-picker">
         <div className="actor-picker__header">
           <ModalTitle className="actor-picker__title">Browse actors</ModalTitle>
+          {isMobile && (
+            <button type="button" className="actor-picker__filter-btn" onClick={() => setFilterSheetOpen(true)}>
+              <Icon name="tune" />
+              {activeFilterCount > 0 && (
+                <span className="actor-picker__filter-btn-badge">{activeFilterCount}</span>
+              )}
+            </button>
+          )}
         </div>
 
-        <div className="actor-picker__body">
-          <div className="actor-picker__sidebar">
-            <button type="button" className="actor-picker__nav-item" data-active={view === 'library' || undefined} onClick={() => setView('library')}>
-              <Icon name="groups" />
-              <span>All Vynlo Actors</span>
-            </button>
-
-            <button type="button" className="actor-picker__nav-item" data-active={view === 'my-actors' || undefined} onClick={() => setView('my-actors')}>
-              <Icon name="person_add" />
-              <span>My actors</span>
-            </button>
-
-            <button type="button" className="actor-picker__nav-item" data-active={view === 'favorites' || undefined} onClick={() => setView('favorites')}>
-              <Icon name="favorite" />
-              <span>Favorites</span>
-            </button>
-
-            <div className="actor-picker__divider" />
-
-            <div className="actor-picker__filters">
-              <FilterRow label="Gender" options={GENDER_OPTIONS} value={gender} onChange={handleFilterChange(setGender)} />
-              <FilterRow label="Niche" options={NICHE_OPTIONS} value={niche} onChange={handleFilterChange(setNiche)} />
-              <FilterRow label="Age" options={AGE_OPTIONS} value={age} onChange={handleFilterChange(setAge)} />
-            </div>
+        {isMobile && (
+          <div className="actor-picker__mobile-nav">
+            {navItems}
           </div>
+        )}
+
+        <div className="actor-picker__body">
+          {!isMobile && (
+            <div className="actor-picker__sidebar">
+              {navItems}
+              <div className="actor-picker__divider" />
+              {filterRows}
+            </div>
+          )}
 
           <div className="actor-picker__grid-wrap">
             {/* ── My Actors view ── */}
@@ -341,6 +368,26 @@ export function ActorPickerModal({
         style={{ display: 'none' }}
         onChange={handleFileSelect}
       />
+
+      {/* Mobile filter sheet */}
+      {isMobile && (
+        <>
+          <div
+            className={`actor-picker__filter-backdrop${filterSheetOpen ? ' actor-picker__filter-backdrop--open' : ''}`}
+            onClick={() => setFilterSheetOpen(false)}
+          />
+          <div className={`actor-picker__filter-sheet${filterSheetOpen ? ' actor-picker__filter-sheet--open' : ''}`}>
+            <div className="actor-picker__filter-sheet-handle" />
+            <div className="actor-picker__filter-sheet-header">
+              <span className="actor-picker__filter-sheet-title">Filters</span>
+              <button type="button" className="actor-picker__filter-btn" onClick={() => setFilterSheetOpen(false)}>
+                <Icon name="close" />
+              </button>
+            </div>
+            {filterRows}
+          </div>
+        </>
+      )}
     </Modal>
 
     {/* ── Rename actor ── */}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useCallback, useEffect, useImperativeHandle, forwardRef } from 'react';
+import { useState, useRef, useCallback, useEffect, useImperativeHandle, forwardRef, useMemo } from 'react';
 import type { Ref } from 'react';
 import { useVoices, type SharedVoice, type VoiceFilters } from '@/app/(app)/studio/_lib/use-voices';
 import { Icon } from '../ui/Icon';
@@ -41,7 +41,17 @@ export const VoicePicker = forwardRef(function VoicePicker({ value, onChange }: 
     filters, updateFilter, clearFilters, hasActiveFilters, loadMore,
   } = useVoices();
 
-  const selectedVoice = voices.find(v => v.voice_id === value);
+  // Deduplicate — API can return the same voice_id across pages
+  const uniqueVoices = useMemo(() => {
+    const seen = new Set<string>();
+    return voices.filter(v => {
+      if (seen.has(v.voice_id)) return false;
+      seen.add(v.voice_id);
+      return true;
+    });
+  }, [voices]);
+
+  const selectedVoice = uniqueVoices.find(v => v.voice_id === value);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -203,7 +213,7 @@ export const VoicePicker = forwardRef(function VoicePicker({ value, onChange }: 
                 <span className="vc-spinner" />
                 <span>Loading voices...</span>
               </div>
-            ) : voices.length === 0 ? (
+            ) : uniqueVoices.length === 0 ? (
               <div className="vp__empty">
                 <Icon name="search_off" />
                 <span>No voices found</span>
@@ -217,7 +227,7 @@ export const VoicePicker = forwardRef(function VoicePicker({ value, onChange }: 
                   {totalCount > 0 ? `${totalCount.toLocaleString()} voices` : `${voices.length} voices`}
                   {' \u00B7 tap'} <Icon name="play_arrow" /> to preview
                 </div>
-                {voices.map(voice => (
+                {uniqueVoices.map(voice => (
                   <button
                     key={voice.voice_id}
                     className="vp__voice"

@@ -208,6 +208,7 @@ export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, 
           onNavigate={setOpenItem}
           onUseAssetIn={handleUseAssetIn}
           onDeleteAsset={onDeleteAsset}
+          onSaveAsActor={onSaveAsActor}
         />
       )}
     </section>

@@ -4,10 +4,12 @@ import type { FormsState } from '@/app/(app)/studio/_lib/types';
 import {
   IMAGE_TOOLS,
   VIDEO_TOOLS,
+  MEDIA_TABS,
 } from '@/app/(app)/studio/_lib/data';
 import { IoReturnUpBackSharp } from 'react-icons/io5';
 import { Icon } from '../ui/Icon';
 import { getCreditRate, getCreditCost, formatCreditLabel } from '@/app/(app)/studio/_lib/credit-config';
+import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
 import { ImageCreateForm } from './ImageCreateForm';
 import { VideoCreateForm } from './VideoCreateForm';
 import { VideoLipSyncForm } from './VideoLipSyncForm';
@@ -42,6 +44,7 @@ export function ToolPanel({
   maxGenerations,
   isFirstVideo,
 }: ToolPanelProps) {
+  const { isMobile, setMedia } = useStudio();
   const isImage = media === 'image';
   const title = isImage ? 'Image studio' : 'Video studio';
   const showGrid = !editTool;
@@ -83,7 +86,7 @@ export function ToolPanel({
     body = (
       <>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 4 }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 700, color: 'var(--fg)', letterSpacing: '-0.01em' }}>
+          <div className="tool__grid-heading">
             What do you want to make?
           </div>
         </div>
@@ -95,6 +98,22 @@ export function ToolPanel({
   return (
     <section className="tool">
       <div className="tool__header">
+        {isMobile && (
+          <div className="tool__media-switcher">
+            {MEDIA_TABS.map((t) => (
+              <button
+                key={t.id}
+                className="tool__media-switcher-btn"
+                data-active={media === t.id || undefined}
+                onClick={() => setMedia(t.id)}
+                type="button"
+              >
+                <Icon name={t.icon} />
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="tool__title-row">
           <div className="tool__title">
             <Icon name={isImage ? 'image' : 'movie'} />

@@ -3,6 +3,7 @@
 import { useRef, useCallback } from 'react';
 import { toast } from 'sonner';
 import { Icon } from '../../ui/Icon';
+import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
 import { uploadMedia } from '@/app/(app)/studio/_lib/upload-media';
 import type { AssetPayload } from '@/app/(app)/studio/_lib/types';
 
@@ -17,6 +18,7 @@ interface StepUploadProps {
 }
 
 export function StepUpload({ value, onChange, onUploadStart }: StepUploadProps) {
+  const { isMobile } = useStudio();
   const fileRef = useRef<HTMLInputElement>(null);
   const blobUrlRef = useRef<string | null>(null);
 
@@ -89,7 +91,7 @@ export function StepUpload({ value, onChange, onUploadStart }: StepUploadProps) 
             <div className="activation__upload-icon">
               <Icon name="cloud_upload" />
             </div>
-            <div className="activation__drop-text">Drag &amp; drop your product image</div>
+            <div className="activation__drop-text">{isMobile ? 'Tap to upload your product image' : 'Drag & drop your product image'}</div>
             <div className="activation__drop-hint">PNG, JPG or WebP · up to 35MB</div>
           </>
         )}

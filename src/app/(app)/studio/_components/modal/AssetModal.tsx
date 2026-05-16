@@ -1,8 +1,10 @@
 'use client';
 
 import React from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Icon } from '@/app/(app)/studio/_components/ui/Icon';
 import { ConfirmDeleteModal } from '@/app/(app)/studio/_components/output/HistoryItem';
+import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
 import { getDisplaySrc, downloadAsset } from '@/app/(app)/studio/_lib/asset-utils';
 import { USE_IN_TOOL_ROUTES, getUseInOptions } from '@/app/(app)/studio/_lib/asset-pipe-config';
 import type { Asset } from '@/app/(app)/studio/_lib/types';
@@ -15,12 +17,14 @@ interface AssetModalProps {
   onNavigate: (item: Asset) => void;
   onUseAssetIn?: (asset: Asset, toolId: string) => void;
   onDeleteAsset?: (asset: Asset) => void;
+  onSaveAsActor?: (asset: Asset) => void;
   hidePrompt?: boolean;
   hideDetails?: boolean;
   primaryToolId?: string;
 }
 
-export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, onDeleteAsset, hidePrompt, hideDetails, primaryToolId }: AssetModalProps) {
+export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, onDeleteAsset, onSaveAsActor, hidePrompt, hideDetails, primaryToolId }: AssetModalProps) {
+  const { isMobile } = useStudio();
   const idx = allItems.findIndex(x => x.id === item.id);
   const prev = idx > 0 ? allItems[idx - 1] : null;
   const next = idx < allItems.length - 1 ? allItems[idx + 1] : null;
@@ -52,6 +56,95 @@ export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, 
     });
   };
 
+  if (isMobile) {
+    return (
+      <div className="modal-overlay modal-overlay--mobile" onClick={onClose}>
+        <div className="modal modal--mobile" onClick={e => e.stopPropagation()}>
+          {/* Top bar — counter left, close right */}
+          <div className="modal-m__topbar">
+            <span className="modal-m__counter">{idx + 1} / {allItems.length}</span>
+            <button className="modal-m__close" onClick={onClose} type="button" aria-label="Close">
+              <Icon name="close" />
+            </button>
+          </div>
+
+          {/* Asset fills most of the screen */}
+          <div className="modal-m__stage">
+            {prev && (
+              <button className="modal-m__nav modal-m__nav--left" type="button" onClick={() => onNavigate(prev)} aria-label="Previous">
+                <Icon name="chevron_left" />
+              </button>
+            )}
+            <div className="modal__asset-frame" data-kind={item.kind}>
+              {isVideo
+                ? <video src={item.src} controls playsInline autoPlay loop />
+                : <img src={getDisplaySrc(item)} alt="" />
+              }
+            </div>
+            {next && (
+              <button className="modal-m__nav modal-m__nav--right" type="button" onClick={() => onNavigate(next)} aria-label="Next">
+                <Icon name="chevron_right" />
+              </button>
+            )}
+          </div>
+
+          {/* Bottom action bar — icon buttons */}
+          <div className="modal-m__actions">
+            <button className="modal-m__action" type="button" onClick={() => downloadAsset(item)} title="Download">
+              <Icon name="download" />
+            </button>
+
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <button className="modal-m__action" type="button" title="More">
+                  <Icon name="more_horiz" />
+                </button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content className="asset-menu" sideOffset={8} align="center">
+                  {prompt && (
+                    <DropdownMenu.Item className="asset-menu__item" onSelect={handleCopy}>
+                      <Icon name="content_copy" />
+                      <span className="asset-menu__label">Copy prompt</span>
+                    </DropdownMenu.Item>
+                  )}
+                  {useInOptions.map((toolId) => {
+                    const route = USE_IN_TOOL_ROUTES[toolId];
+                    return (
+                      <DropdownMenu.Item key={toolId} className="asset-menu__item" onSelect={() => { onUseAssetIn?.(item, toolId); onClose(); }}>
+                        <Icon name={route.icon} />
+                        <span className="asset-menu__label">{route.label}</span>
+                      </DropdownMenu.Item>
+                    );
+                  })}
+                  {!isVideo && onSaveAsActor && (
+                    <DropdownMenu.Item className="asset-menu__item" onSelect={() => onSaveAsActor(item)}>
+                      <Icon name="person_add" />
+                      <span className="asset-menu__label">Save as actor</span>
+                    </DropdownMenu.Item>
+                  )}
+                  <DropdownMenu.Separator className="asset-menu__sep" />
+                  <DropdownMenu.Item className="asset-menu__item asset-menu__item--danger" onSelect={() => setPendingDelete(true)}>
+                    <Icon name="delete" />
+                    <span className="asset-menu__label">Delete</span>
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          </div>
+
+          {pendingDelete && (
+            <ConfirmDeleteModal
+              asset={item}
+              onCancel={() => setPendingDelete(false)}
+              onConfirm={() => { setPendingDelete(false); onDeleteAsset?.(item); onClose(); }}
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()}>
@@ -79,7 +172,7 @@ export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, 
           <div className="modal__asset">
             <div className="modal__asset-frame" data-kind={item.kind}>
               {isVideo
-                ? <video src={item.src} controls playsInline autoPlay />
+                ? <video src={item.src} controls playsInline autoPlay loop />
                 : <img src={getDisplaySrc(item)} alt="" />
               }
             </div>

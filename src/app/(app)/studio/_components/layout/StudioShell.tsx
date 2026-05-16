@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type ReactNode } from 'react';
+import { useRef, useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
 import { getWorkspacePrefix } from '@/lib/workspace/utils';
@@ -11,13 +11,22 @@ import { BuyCreditsModal } from '../billing/BuyCreditsModal';
 import { TrialCountdownBar } from '../billing/TrialCountdownBar';
 
 export function StudioShell({ children }: { children: ReactNode }) {
-  const { collapsed, toggleCollapsed, media, setMedia, hasMounted } = useStudio();
+  const { collapsed, toggleCollapsed, media, setMedia, hasMounted, isMobile, setMobilePanel, drawerOpen, setDrawerOpen } = useStudio();
   const workspaceRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
 
   const routePrefix = getWorkspacePrefix(pathname);
   const billing = useBillingModal();
+
+  // Lock body scroll when drawer is open — save/restore previous value
+  useEffect(() => {
+    if (drawerOpen) {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => { document.body.style.overflow = prev; };
+    }
+  }, [drawerOpen]);
 
   const bType = billing.billingState?.type;
   const showTrialBar = bType === 'trial_active' || bType === 'trial_locked';
@@ -50,6 +59,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
 
   const handleMedia = (m: string) => {
     setMedia(m);
+    if (isMobile) setMobilePanel('create');
     if (section !== 'studio') router.push(`${routePrefix}/studio`);
   };
 
@@ -71,24 +81,47 @@ export function StudioShell({ children }: { children: ReactNode }) {
           workspaceId={billing.workspaceId}
         />
       )}
-      <TopBar routePrefix={routePrefix} />
+      <TopBar routePrefix={routePrefix} section={section} onDrawerOpen={() => setDrawerOpen(true)} />
       <div
         className="workspace"
         data-nav-collapsed={collapsed}
         ref={workspaceRef}
       >
-        <SectionNav
-          collapsed={collapsed}
-          onToggle={toggleCollapsed}
-          media={media}
-          onMedia={handleMedia}
-          section={section}
-          onSection={handleSection}
-          creditBalance={billing.balance}
-          creditsLoading={billing.isLoading}
-        />
+        {!isMobile && (
+          <SectionNav
+            collapsed={collapsed}
+            onToggle={toggleCollapsed}
+            media={media}
+            onMedia={handleMedia}
+            section={section}
+            onSection={handleSection}
+            creditBalance={billing.balance}
+            creditsLoading={billing.isLoading}
+          />
+        )}
         {children}
       </div>
+      {isMobile && (
+        <>
+          <div
+            className={`drawer-backdrop${drawerOpen ? ' drawer-backdrop--open' : ''}`}
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className={`drawer${drawerOpen ? ' drawer--open' : ''}`}>
+            <SectionNav
+              collapsed={false}
+              showLogo
+              onToggle={() => setDrawerOpen(false)}
+              media={media}
+              onMedia={(m) => { handleMedia(m); setDrawerOpen(false); }}
+              section={section}
+              onSection={(s) => { handleSection(s); setDrawerOpen(false); }}
+              creditBalance={billing.balance}
+              creditsLoading={billing.isLoading}
+            />
+          </aside>
+        </>
+      )}
       <BuyCreditsModal
         open={billing.modalState?.type === 'buy_credits'}
         onOpenChange={(open) => { if (!open) billing.close(); }}

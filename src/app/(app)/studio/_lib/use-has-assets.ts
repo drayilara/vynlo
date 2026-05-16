@@ -19,10 +19,16 @@ async function fetchHasAssets(): Promise<boolean> {
 }
 
 export function useHasAssets() {
+  const FORCE_NO_ASSETS = false;
+
   const { data: hasAssets, isLoading } = useSWR('has-assets', fetchHasAssets, {
     revalidateOnFocus: false,
     dedupingInterval: 60_000,
   });
+
+  if (FORCE_NO_ASSETS) {
+    return { hasAssets: false, loading: false };
+  }
 
   return { hasAssets: hasAssets ?? false, loading: isLoading };
 }

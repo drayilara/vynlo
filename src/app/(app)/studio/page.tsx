@@ -34,16 +34,22 @@ import { PlanSelectionModal } from './_components/billing/PlanSelectionModal';
 import { useActors } from './_lib/use-actors';
 
 export default function StudioPage() {
-  const { collapsed, media } = useStudio();
+  const { collapsed, media, isMobile, mobilePanel, setMobilePanel } = useStudio();
   const { showToast } = useToast();
   const { submitJob } = useSubmitJob();
   const { history, hasMore, loading: historyLoading, loadMore, refresh: refreshHistory, removeItem: removeHistoryItem } = useJobHistory();
+  const [resultsReady, setResultsReady] = useState(false);
   const { activeJobs, track: trackJob, dismiss: dismissJob } = useActiveJobs({
     onCreditRefund: (credits) => {
       showToast(`We have refunded ${credits} credits`, 'success');
       refreshWalletCache();
     },
-    onJobCompleted: () => { refreshHistory(); refreshBillingStateCache(); },
+    onJobCompleted: () => {
+      refreshHistory();
+      refreshBillingStateCache();
+      // Signal the Results tab when a job completes while user is on Create
+      if (isMobile && mobilePanel === 'create') setResultsReady(true);
+    },
   });
   const showResultsRef = useRef<(() => void) | null>(null);
   const billing = useBillingModal();
@@ -379,57 +385,102 @@ export default function StudioPage() {
     ? MODELS_LIPSYNC.filter(m => getCompatibleModelIds(mismatch.audioDuration).includes(m.id))
     : [];
 
+  const toolPanelEl = (
+    <ToolPanel
+      media={media}
+      editTool={editTool}
+      setEditTool={setEditTool}
+      forms={forms}
+      setForm={setForm}
+      onGenerate={handleGenerate}
+      submitting={submitting}
+      numGenerations={numGenerations}
+      onNumGenerationsChange={setNumGenerations}
+      maxGenerations={isFirstVideo && media === 'video' ? 1 : genLimits.max}
+      isFirstVideo={isFirstVideo}
+    />
+  );
+
+  const outputEl = (
+    <Output
+      media={media}
+      activeJobs={activeJobs}
+      generate={generate}
+      onDismissJob={handleDismissJob}
+      hasHistory={history.length > 0 || activeJobs.length > 0}
+      history={history}
+      hasMore={hasMore}
+      historyLoading={historyLoading}
+      onLoadMore={loadMore}
+      useAssetIn={useAssetIn}
+      onDeleteAsset={deleteAsset}
+      onSaveAsActor={handleSaveAsActor}
+      onSaveAsSystemActor={isAdmin ? handleSaveAsSystemActor : undefined}
+      isAdmin={isAdmin}
+      showResultsRef={showResultsRef}
+    />
+  );
+
   return (
     <>
-      <ToolPanel
-        media={media}
-        editTool={editTool}
-        setEditTool={setEditTool}
-        forms={forms}
-        setForm={setForm}
-        onGenerate={handleGenerate}
-        submitting={submitting}
-        numGenerations={numGenerations}
-        onNumGenerationsChange={setNumGenerations}
-        maxGenerations={isFirstVideo && media === 'video' ? 1 : genLimits.max}
-        isFirstVideo={isFirstVideo}
-      />
-      <div
-        className="gutter"
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize form pane"
-        aria-valuemin={TOOL_MIN}
-        aria-valuemax={TOOL_MAX}
-        aria-valuenow={toolW}
-        tabIndex={0}
-        data-dragging={dragging}
-        onPointerDown={startResize}
-        onDoubleClick={() => storeSetToolW(380)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowLeft')  { e.preventDefault(); storeSetToolW(Math.max(TOOL_MIN, toolW - (e.shiftKey ? 40 : 12))); }
-          if (e.key === 'ArrowRight') { e.preventDefault(); storeSetToolW(Math.min(TOOL_MAX, toolW + (e.shiftKey ? 40 : 12))); }
-          if (e.key === 'Home') { e.preventDefault(); storeSetToolW(380); }
-        }}
-        title="Drag to resize · Double-click to reset"
-      />
-      <Output
-        media={media}
-        activeJobs={activeJobs}
-        generate={generate}
-        onDismissJob={handleDismissJob}
-        hasHistory={history.length > 0 || activeJobs.length > 0}
-        history={history}
-        hasMore={hasMore}
-        historyLoading={historyLoading}
-        onLoadMore={loadMore}
-        useAssetIn={useAssetIn}
-        onDeleteAsset={deleteAsset}
-        onSaveAsActor={handleSaveAsActor}
-        onSaveAsSystemActor={isAdmin ? handleSaveAsSystemActor : undefined}
-        isAdmin={isAdmin}
-        showResultsRef={showResultsRef}
-      />
+      {isMobile ? (
+        <>
+          <div className="mobile-panel" style={{ display: mobilePanel === 'create' ? 'contents' : 'none' }}>
+            {toolPanelEl}
+          </div>
+          <div className="mobile-panel" style={{ display: mobilePanel === 'results' ? 'contents' : 'none' }}>
+            {outputEl}
+          </div>
+          <div className="mobile-tabs">
+            <button
+              className="mobile-tabs__tab"
+              data-active={mobilePanel === 'create' || undefined}
+              onClick={() => setMobilePanel('create')}
+              type="button"
+            >
+              Create
+            </button>
+            <button
+              className="mobile-tabs__tab"
+              data-active={mobilePanel === 'results' || undefined}
+              onClick={() => { setMobilePanel('results'); setResultsReady(false); }}
+              type="button"
+            >
+              Results
+              {mobilePanel === 'create' && resultsReady && (
+                <span className="mobile-tabs__ready-dot" />
+              )}
+              {mobilePanel === 'create' && !resultsReady && activeJobs.some(j => j.status === 'queued' || j.status === 'running') && (
+                <span className="mobile-tabs__badge" />
+              )}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          {toolPanelEl}
+          <div
+            className="gutter"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize form pane"
+            aria-valuemin={TOOL_MIN}
+            aria-valuemax={TOOL_MAX}
+            aria-valuenow={toolW}
+            tabIndex={0}
+            data-dragging={dragging}
+            onPointerDown={startResize}
+            onDoubleClick={() => storeSetToolW(380)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft')  { e.preventDefault(); storeSetToolW(Math.max(TOOL_MIN, toolW - (e.shiftKey ? 40 : 12))); }
+              if (e.key === 'ArrowRight') { e.preventDefault(); storeSetToolW(Math.min(TOOL_MAX, toolW + (e.shiftKey ? 40 : 12))); }
+              if (e.key === 'Home') { e.preventDefault(); storeSetToolW(380); }
+            }}
+            title="Drag to resize · Double-click to reset"
+          />
+          {outputEl}
+        </>
+      )}
       {mismatch ? (
         <AudioModelMismatchModal
           open

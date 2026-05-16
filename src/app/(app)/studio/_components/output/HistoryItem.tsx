@@ -4,6 +4,7 @@ import React from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Icon } from '@/app/(app)/studio/_components/ui/Icon';
 import { Modal, ModalTitle, ModalDescription } from '@/app/(app)/studio/_components/ui/Modal';
+import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
 import { setAssetDragPayload, setActiveDrag, clearActiveDrag, USE_IN_TOOL_ROUTES, getUseInOptions } from '@/app/(app)/studio/_lib/asset-pipe-config';
 import { getDisplaySrc, downloadAsset } from '@/app/(app)/studio/_lib/asset-utils';
 import type { Asset } from '@/app/(app)/studio/_lib/types';
@@ -19,7 +20,7 @@ export function ConfirmDeleteModal({ asset, count, onConfirm, onCancel }: { asse
         <div className="vc-modal__preview">
           {asset.kind === 'image'
             ? <img src={getDisplaySrc(asset)} alt="" />
-            : <video src={asset.src} muted playsInline />
+            : <video src={asset.src} muted playsInline loop />
           }
         </div>
       )}
@@ -52,6 +53,7 @@ interface HistoryItemProps {
 }
 
 export function HistoryItem({ item, idx = 0, onOpen, selected, onToggle, selectMode, onUseAssetIn, onDeleteAsset, onSaveAsActor, onSaveAsSystemActor, isAdmin }: HistoryItemProps) {
+  const { isMobile } = useStudio();
   const isImage = item.kind === 'image';
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -121,16 +123,19 @@ export function HistoryItem({ item, idx = 0, onOpen, selected, onToggle, selectM
       </button>
       {isImage
         ? <img src={getDisplaySrc(item)} alt="" />
-        : <video ref={videoRef} src={item.src} muted playsInline autoPlay />
+        : <video ref={videoRef} src={item.src} muted playsInline autoPlay loop />
       }
       {!isImage && item.duration ? (
         <div className="history__meta">
-          <span className="dur"><Icon name="play_arrow" filled style={{ fontSize: 11 }} />{item.duration}</span>
+          <span className="dur"><Icon name="play_arrow" filled style={{ fontSize: 12 }} />{item.duration}</span>
         </div>
       ) : null}
+      {!isMobile && (
       <div className="history__expand" aria-hidden="true" title="Open">
         <Icon name="open_in_full" />
       </div>
+      )}
+      {!isMobile && (
       <div className="history__hover-actions">
         {!isImage && <button title="Play" onClick={(e) => { e.stopPropagation(); onOpen(item); }}><Icon name="play_arrow" filled /></button>}
         <button title="Download" onClick={(e) => { e.stopPropagation(); downloadAsset(item); }}><Icon name="download" /></button>
@@ -215,6 +220,7 @@ export function HistoryItem({ item, idx = 0, onOpen, selected, onToggle, selectM
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </div>
+      )}
 
       {pendingDelete && (
         <ConfirmDeleteModal

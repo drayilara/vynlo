@@ -40,7 +40,7 @@ export function ActiveCard({ media, state, onSave, onRedo, onOpen }: ActiveCardP
             : <img src={getDisplaySrc(r)} alt="" />
         ) : (
           <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted-4)' }}>
-            <Icon name={media === 'image' ? 'image' : 'movie'} style={{ fontSize: 40 }} />
+            <Icon name={media === 'image' ? 'image' : 'movie'} style={{ fontSize: 36 }} />
           </div>
         )}
         {r && (

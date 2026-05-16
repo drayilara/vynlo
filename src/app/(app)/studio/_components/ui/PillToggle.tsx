@@ -25,8 +25,9 @@ export function PillToggle({ options, value, onChange }: PillToggleProps) {
           data-disabled={opt.disabled || undefined}
           onClick={() => !opt.disabled && onChange(opt.value)}
         >
-          <span className="pill-toggle__label">{opt.label}</span>
           {opt.sub && <span className="pill-toggle__sub">{opt.sub}</span>}
+          {opt.sub && <span className="pill-toggle__dot">·</span>}
+          <span className="pill-toggle__label">{opt.label}</span>
         </button>
       ))}
     </div>

@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 
+const MOBILE_QUERY = '(max-width: 500px)';
+
 interface StudioContextValue {
   collapsed: boolean;
   setCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
@@ -9,6 +11,11 @@ interface StudioContextValue {
   media: string;
   setMedia: (m: string) => void;
   hasMounted: boolean;
+  isMobile: boolean;
+  mobilePanel: 'create' | 'results';
+  setMobilePanel: (p: 'create' | 'results') => void;
+  drawerOpen: boolean;
+  setDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -23,6 +30,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [hasMounted, setHasMounted] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [media, setMediaRaw] = useState('video');
+  const [isMobile, setIsMobile] = useState(false);
+  const [mobilePanel, setMobilePanel] = useState<'create' | 'results'>('create');
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     setHasMounted(true);
@@ -34,6 +44,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (s.media) setMediaRaw(s.media);
       }
     } catch { /* noop */ }
+  }, []);
+
+  // Track viewport width for mobile breakpoint
+  useEffect(() => {
+    const mql = window.matchMedia(MOBILE_QUERY);
+    setIsMobile(mql.matches);
+    const handler = (e: MediaQueryListEvent) => {
+      setIsMobile(e.matches);
+      if (!e.matches) setDrawerOpen(false); // close drawer when leaving mobile
+    };
+    mql.addEventListener('change', handler);
+    return () => mql.removeEventListener('change', handler);
   }, []);
 
   // Persist collapsed & media
@@ -54,7 +76,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({
     collapsed, setCollapsed, toggleCollapsed, media, setMedia, hasMounted,
-  }), [collapsed, toggleCollapsed, media, setMedia, hasMounted]);
+    isMobile, mobilePanel, setMobilePanel, drawerOpen, setDrawerOpen,
+  }), [collapsed, toggleCollapsed, media, setMedia, hasMounted, isMobile, mobilePanel, drawerOpen]);
 
   return (
     <StudioContext.Provider value={value}>
