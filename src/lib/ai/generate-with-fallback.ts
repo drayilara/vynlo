@@ -11,13 +11,14 @@ const FALLBACK = openai('gpt-4o');
  * Any error from Claude immediately falls back to GPT-4o.
  */
 export async function generateTextWithFallback(
-  opts: Omit<Parameters<typeof generateText>[0], 'model'>,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  opts: Record<string, any>,
 ): Promise<GenerateTextResult<never, never>> {
   try {
-    return await generateText({ ...opts, model: PRIMARY, maxRetries: 1 });
+    return await generateText({ ...opts, model: PRIMARY, maxRetries: 1 } as any) as any;
   } catch (err) {
     console.warn('[ai] primary (Claude) failed, falling back to GPT-4o:', err);
-    return await generateText({ ...opts, model: FALLBACK });
+    return await generateText({ ...opts, model: FALLBACK } as any) as any;
   }
 }
 
@@ -26,12 +27,12 @@ export async function generateTextWithFallback(
  * Any error from Claude immediately falls back to GPT-4o.
  */
 export async function generateObjectWithFallback<T extends z.ZodType>(
-  opts: Omit<Parameters<typeof generateObject>[0], 'model' | 'schema' | 'output'> & { schema: T },
-): Promise<GenerateObjectResult<z.infer<T>, never>> {
+  opts: Record<string, any> & { schema: T },
+): Promise<GenerateObjectResult<z.infer<T>>> {
   try {
-    return await generateObject({ ...opts, model: PRIMARY, maxRetries: 1 });
+    return await generateObject({ ...opts, model: PRIMARY, maxRetries: 1 } as any) as any;
   } catch (err) {
     console.warn('[ai] primary (Claude) failed, falling back to GPT-4o:', err);
-    return await generateObject({ ...opts, model: FALLBACK });
+    return await generateObject({ ...opts, model: FALLBACK } as any) as any;
   }
 }

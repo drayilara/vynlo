@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
       messages: [{
         role: 'user',
         content: [
-          { type: 'image', image: image.data, mimeType: image.mime },
+          { type: 'image', image: image.data, mediaType: image.mime },
           { type: 'text', text: userMessage },
         ],
       }],

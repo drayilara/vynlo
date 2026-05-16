@@ -55,8 +55,8 @@ export async function POST(req: NextRequest) {
       messages: [{
         role: 'user',
         content: [
-          { type: 'image', image: product.data, mimeType: product.mime },
-          { type: 'image', image: actor.data, mimeType: actor.mime },
+          { type: 'image', image: product.data, mediaType: product.mime },
+          { type: 'image', image: actor.data, mediaType: actor.mime },
           { type: 'text', text: 'Generate an image prompt for this product and actor.' },
         ],
       }],

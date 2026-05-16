@@ -153,8 +153,8 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
         onRenameActor={renameActor}
         onSelect={(actor) => {
           const slot = actorTargetSlotRef.current;
-          if (slot === -1) addRef(actor.image_url, actor.name);
-          else setSlot(slot, actor.image_url, actor.name);
+          if (slot === -1) addRef(actor.image_url, actor.name ?? undefined);
+          else setSlot(slot, actor.image_url, actor.name ?? undefined);
         }}
       />
     </div>
