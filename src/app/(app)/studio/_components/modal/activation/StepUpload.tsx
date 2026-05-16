@@ -6,7 +6,7 @@ import { Icon } from '../../ui/Icon';
 import { uploadMedia } from '@/app/(app)/studio/_lib/upload-media';
 import type { AssetPayload } from '@/app/(app)/studio/_lib/types';
 
-const MAX_SIZE = 30 * 1024 * 1024; // 30 MB
+const MAX_SIZE = 35 * 1024 * 1024; // 35 MB
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 interface StepUploadProps {
@@ -32,7 +32,7 @@ export function StepUpload({ value, onChange, onUploadStart }: StepUploadProps) 
     }
     // Validate size
     if (file.size > MAX_SIZE) {
-      toast.error('File too large (max 30MB)');
+      toast.error('File too large (max 35MB)');
       return;
     }
 
@@ -90,7 +90,7 @@ export function StepUpload({ value, onChange, onUploadStart }: StepUploadProps) 
               <Icon name="cloud_upload" />
             </div>
             <div className="activation__drop-text">Drag &amp; drop your product image</div>
-            <div className="activation__drop-hint">PNG, JPG or WebP · up to 30MB</div>
+            <div className="activation__drop-hint">PNG, JPG or WebP · up to 35MB</div>
           </>
         )}
       </div>

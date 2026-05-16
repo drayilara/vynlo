@@ -26,6 +26,7 @@ interface ToolPanelProps {
   numGenerations: number;
   onNumGenerationsChange: (n: number) => void;
   maxGenerations: number;
+  isFirstVideo?: boolean;
 }
 
 export function ToolPanel({
@@ -39,6 +40,7 @@ export function ToolPanel({
   numGenerations,
   onNumGenerationsChange,
   maxGenerations,
+  isFirstVideo,
 }: ToolPanelProps) {
   const isImage = media === 'image';
   const title = isImage ? 'Image studio' : 'Video studio';
@@ -65,14 +67,14 @@ export function ToolPanel({
     formTitle = 'Edit image';
   } else if (!isImage && editTool === 'create' && forms.videoCreate) {
     const vc = forms.videoCreate;
-    body = <VideoCreateForm state={vc} set={(p) => setForm('videoCreate', p)} />;
-    const totalCost = getCreditCost(vc.model || 'seedance2', 'video', { quality: vc.quality, draft: vc.draftMode, duration: vc.duration });
+    body = <VideoCreateForm state={vc} set={(p) => setForm('videoCreate', p)} isFirstVideo={isFirstVideo} />;
+    const totalCost = getCreditCost(vc.model || 'seedance2', 'video', { quality: vc.quality, draft: vc.draftMode, duration: vc.duration, firstVideo: isFirstVideo });
     ctaCostLabel = `${totalCost * numGenerations} credits`;
     formTitle = 'Create video';
     ctaIcon = 'videocam';
   } else if (!isImage && editTool === 'lipsync') {
-    body = <VideoLipSyncForm state={forms.lipsync} set={(p) => setForm('lipsync', p)} />;
-    const { mode, rate, surcharge } = getCreditRate(forms.lipsync.model || 'seedance2', 'lipsync', { resolution: forms.lipsync.resolution, draft: forms.lipsync.draftMode });
+    body = <VideoLipSyncForm state={forms.lipsync} set={(p) => setForm('lipsync', p)} isFirstVideo={isFirstVideo} />;
+    const { mode, rate, surcharge } = getCreditRate(forms.lipsync.model || 'seedance2', 'lipsync', { resolution: forms.lipsync.resolution, draft: forms.lipsync.draftMode, firstVideo: isFirstVideo });
     ctaCostLabel = formatCreditLabel(mode, rate, surcharge);
     formTitle = 'Lip sync';
     ctaIcon = 'record_voice_over';
@@ -127,17 +129,22 @@ export function ToolPanel({
             min={1}
             max={maxGenerations}
           />
-          <button className="btn-primary" onClick={onGenerate} type="button" disabled={submitting}>
-            {submitting ? (
-              <Icon name="progress_activity" className="spin" />
-            ) : (
-              <>
-                <span>Generate</span>
-                <span className="btn-primary__sep">|</span>
-                <span className="btn-primary__cost">{ctaCostLabel}</span>
-              </>
-            )}
-          </button>
+          <div className="tool__cta-wrap">
+            <button className="btn-primary" onClick={onGenerate} type="button" disabled={submitting}>
+              {submitting ? (
+                <Icon name="progress_activity" className="spin" />
+              ) : (
+                <>
+                  <span>Generate</span>
+                  <span className="btn-primary__sep">|</span>
+                  <span className="btn-primary__cost">{ctaCostLabel}</span>
+                </>
+              )}
+            </button>
+          </div>
+          {isFirstVideo && !isImage && editTool && (
+            <div className="tool__discount-note">70% off · first video</div>
+          )}
         </div>
       )}
     </section>

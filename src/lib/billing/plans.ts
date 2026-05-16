@@ -21,18 +21,16 @@ export interface PlanDisplay {
 }
 
 const PLAN_PRICES: Record<PlanName, { monthly: number; yearly: number }> = {
-  starter: { monthly: 25,  yearly: 240  },
   creator: { monthly: 45,  yearly: 432  },
   brand:   { monthly: 100, yearly: 960  },
   agency:  { monthly: 299, yearly: 2870 },
 }
 
 const YEARLY_MONTHLY_EQUIV: Record<PlanName, number> = {
-  starter: 20, creator: 36, brand: 80, agency: 239,
+  creator: 36, brand: 80, agency: 239,
 }
 
 export const PLAN_FEATURES: Record<PlanName, PlanFeatures> = {
-  starter: { bestFor: 'Solo creators',             videosPerMonth: 12,  imagesPerMonth: 100,  seats: '1',         batchGeneration: false, priorityGeneration: false, support: 'In-app chat' },
   creator: { bestFor: 'Affiliates',                videosPerMonth: 22,  imagesPerMonth: 180,  seats: '1',         batchGeneration: true,  priorityGeneration: false, support: 'In-app chat' },
   brand:   { bestFor: 'Growing brands',          videosPerMonth: 50,  imagesPerMonth: 400,  seats: '2',         batchGeneration: true,  priorityGeneration: false, support: 'In-app chat' },
   agency:  { bestFor: 'Agencies & teams',         videosPerMonth: 150, imagesPerMonth: 1200, seats: 'Up to 10',  batchGeneration: true,  priorityGeneration: true,  support: 'Dedicated (founder-led)' },

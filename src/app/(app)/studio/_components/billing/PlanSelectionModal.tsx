@@ -11,16 +11,21 @@ import type { PlanInterval, PlanName } from '@/lib/billing/types'
 interface PlanSelectionModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  context: 'resubscribe' | 'trial_ended'
+  context: 'resubscribe' | 'trial_ended' | 'insufficient_credits'
   lockedCredits?: number
   workspaceId?: string | null
 }
 
-const CTA_LABELS: Record<PlanName, string> = {
-  starter: 'Resume Starter',
+const RESUME_LABELS: Record<PlanName, string> = {
   creator: 'Resume Creator',
   brand: 'Resume Brand',
   agency: 'Resume Agency',
+}
+
+const START_LABELS: Record<PlanName, string> = {
+  creator: 'Start with Creator',
+  brand: 'Start with Brand',
+  agency: 'Start with Agency',
 }
 
 export function PlanSelectionModal({ open, onOpenChange, context, lockedCredits, workspaceId }: PlanSelectionModalProps) {
@@ -52,14 +57,18 @@ export function PlanSelectionModal({ open, onOpenChange, context, lockedCredits,
   }
 
   return (
-    <Modal open={open} onOpenChange={onOpenChange} width={680}>
+    <Modal open={open} onOpenChange={onOpenChange} width={820}>
       <ModalTitle className="vc-modal__title">
-        {context === 'trial_ended' ? 'Trial ended' : 'Welcome back'}
+        {context === 'trial_ended' ? 'Trial ended'
+          : context === 'insufficient_credits' ? 'Not enough credits'
+          : 'Welcome back'}
       </ModalTitle>
 
       <p className="vc-modal__subtitle">
         {context === 'trial_ended'
           ? 'Subscribe to unlock generation and keep your credits.'
+          : context === 'insufficient_credits'
+          ? 'Subscribe to a plan for more credits and keep creating.'
           : 'Choose a plan to get back to creating.'}
       </p>
 
@@ -105,7 +114,7 @@ export function PlanSelectionModal({ open, onOpenChange, context, lockedCredits,
                   disabled={loading}
                   onClick={() => handleSelect(tier.productId)}
                 >
-                  {CTA_LABELS[plan.name]}
+                  {context === 'insufficient_credits' ? START_LABELS[plan.name] : RESUME_LABELS[plan.name]}
                 </button>
               </div>
             )

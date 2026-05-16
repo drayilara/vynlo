@@ -127,17 +127,26 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
     setState(s => ({ ...s, [key]: value }));
   }, []);
 
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+
+  const closeAndReset = useCallback(() => {
+    const src = stateRef.current.productImage?.src;
+    if (src && src.startsWith('blob:')) URL.revokeObjectURL(src);
+    setState(getInitialState());
+    uploadPromiseRef.current = null;
+    scriptAbortRef.current?.abort();
+    if (videoTimerRef.current) clearTimeout(videoTimerRef.current);
+    setShowCloseConfirm(false);
+    onOpenChange(false);
+  }, [onOpenChange]);
+
   const handleOpenChange = useCallback((o: boolean) => {
     if (!o) {
-      const src = stateRef.current.productImage?.src;
-      if (src && src.startsWith('blob:')) URL.revokeObjectURL(src);
-      setState(getInitialState());
-      uploadPromiseRef.current = null;
-      scriptAbortRef.current?.abort();
-      if (videoTimerRef.current) clearTimeout(videoTimerRef.current);
+      closeAndReset();
+    } else {
+      onOpenChange(o);
     }
-    onOpenChange(o);
-  }, [onOpenChange]);
+  }, [onOpenChange, closeAndReset]);
 
   const handleProductChange = useCallback((v: AssetPayload | null) => {
     patch('productImage', v);
@@ -252,17 +261,17 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
 
     const jobPayload = {
       tool: 'image.remix',
-      model_id: 'gpt-image-2',
+      model_id: 'nano-banana-2',
       vendor: 'kie' as Vendor,
       prompt: script,
       payload: {
-        model: 'gpt-image-2-image-to-image',
+        model: 'nano-banana-2',
         input: {
           prompt: script,
-          input_urls: [productPublicUrl, selectedActor.image_url],
+          image_input: [productPublicUrl, selectedActor.image_url],
           aspect_ratio: '9:16',
           resolution: '2K',
-          nsfw_checker: false,
+          output_format: 'png',
         },
       },
       result_type: 'image' as ResultType,
@@ -362,6 +371,7 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
         aspectRatio: '9:16',
         duration: 15,
         generateAudio: true,
+        draftMode: true,
       });
       setTool('video', 'create');
       setMedia('video');
@@ -457,10 +467,30 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
 
   return (
     <>
-    <Modal open={open} onOpenChange={handleOpenChange} width={900}>
+    <Modal open={open} onOpenChange={handleOpenChange} width={900} preventDismiss>
       <VisuallyHidden.Root asChild>
         <ModalTitle>Create your first ad</ModalTitle>
       </VisuallyHidden.Root>
+
+      {/* Custom close button — triggers confirmation instead of closing directly */}
+      <button
+        className="vc-modal__close"
+        aria-label="Close"
+        type="button"
+        onClick={() => setShowCloseConfirm(true)}
+      >
+        <Icon name="close" />
+      </button>
+
+      {showCloseConfirm && (
+        <div className="activation__close-confirm">
+          <p>If you close this dialog, your progress in the flow won&apos;t be saved.</p>
+          <div className="activation__close-confirm-actions">
+            <button type="button" className="btn-secondary" onClick={() => setShowCloseConfirm(false)}>Stay</button>
+            <button type="button" className="btn-danger" onClick={closeAndReset}>Close</button>
+          </div>
+        </div>
+      )}
 
       <div className="activation__header">
         {renderDots()}
@@ -488,7 +518,7 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
             </div>
           ) : (
             <StepActor
-              actors={systemActors}
+              actors={systemActors.filter(a => a.featured)}
               value={state.selectedActor}
               onChange={handleActorChange}
               onSeeAll={handleOpenFullPicker}

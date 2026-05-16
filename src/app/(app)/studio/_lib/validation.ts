@@ -57,7 +57,7 @@ export const MODEL_RULES: Record<string, ModelRules> = {
     audio: { minDuration: 2, maxDuration: 15 },
   },
   'kling3': {
-    prompt: { maxLength: 500 },
+    prompt: { maxLength: 2500 },
   },
   'veo3': {
     prompt: { required: true },

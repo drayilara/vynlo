@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useAuth } from '@/lib/auth/AuthProvider'
 import { useWorkspace } from '@/lib/workspace/WorkspaceProvider'
 import { useBillingState } from '@/lib/billing/use-billing-state'
 import { PLANS, PACKS } from '@/lib/billing/plans'
@@ -14,7 +15,6 @@ import { FAQ_ITEMS_WITH_TRIAL } from '@/lib/billing/faq'
 const TRIAL_PACK = PACKS.find(p => p.trial)!
 
 const CTA_LABELS: Record<PlanName, string> = {
-  starter: 'Start creating',
   creator: 'Start creating',
   brand: 'Start with Brand',
   agency: 'Start with Agency',
@@ -22,11 +22,23 @@ const CTA_LABELS: Record<PlanName, string> = {
 
 export default function ActivatePage() {
   const { workspaceId } = useWorkspace()
+  const { user, signOut } = useAuth()
   const router = useRouter()
   const { state, isLoading } = useBillingState(workspaceId)
   const [interval, setInterval] = useState<PlanInterval>('yearly')
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [openFaq, setOpenFaq] = useState<number | null>(null)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const profileRef = useRef<HTMLDivElement>(null)
+
+  // Close profile dropdown on outside click
+  useEffect(() => {
+    const h = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) setProfileOpen(false)
+    }
+    document.addEventListener('mousedown', h)
+    return () => document.removeEventListener('mousedown', h)
+  }, [])
 
   // Redirect away if user already has billing
   const shouldRedirect = !isLoading && state && state.type !== 'none'
@@ -66,6 +78,32 @@ export default function ActivatePage() {
       {/* Logo header */}
       <div className="activate__header">
         <Link href={`/workspace/${workspaceId}/home`} className="activate__logo">V<span style={{ color: 'var(--accent)' }}>y</span>nlo</Link>
+        <div className="activate__profile" ref={profileRef}>
+          <button
+            type="button"
+            className="activate__profile-trigger"
+            onClick={() => setProfileOpen(p => !p)}
+          >
+            {user?.user_metadata?.avatar_url ? (
+              <img src={user.user_metadata.avatar_url} alt="" className="activate__profile-avatar" />
+            ) : (user?.user_metadata?.full_name ?? user?.email) ? (
+              <span className="activate__profile-initials">
+                {(user?.user_metadata?.full_name ?? user?.email ?? '').slice(0, 2).toUpperCase()}
+              </span>
+            ) : (
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>person</span>
+            )}
+          </button>
+          {profileOpen && (
+            <div className="activate__profile-dropdown">
+              <div className="activate__profile-email">{user?.email}</div>
+              <button type="button" className="activate__profile-signout" onClick={signOut}>
+                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>logout</span>
+                Sign out
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="activate__content">
@@ -133,7 +171,7 @@ export default function ActivatePage() {
                     </div>
                     <div className="activate__plan-feature" data-disabled={!feat.batchGeneration || undefined}>
                       <span className="material-symbols-outlined activate__plan-check">{feat.batchGeneration ? 'check' : 'close'}</span>
-                      <span>Batch generation {feat.batchGeneration && <span className="activate__plan-soon">coming soon</span>}</span>
+                      <span>Batch generation</span>
                     </div>
                     <div className="activate__plan-feature" data-disabled={!feat.priorityGeneration || undefined}>
                       <span className="material-symbols-outlined activate__plan-check">{feat.priorityGeneration ? 'check' : 'close'}</span>
@@ -167,7 +205,7 @@ export default function ActivatePage() {
         <div className="activate__trial">
           <h2 className="activate__trial-heading">Try Vynlo first</h2>
           <p className="activate__trial-sub">
-            50 real generations. 48 hours. No subscription.
+            Videos and images. 48 hours. No subscription.
           </p>
           <p className="activate__trial-value">The fastest way to see if Vynlo works for your brand</p>
           <button

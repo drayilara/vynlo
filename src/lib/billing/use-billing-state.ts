@@ -4,7 +4,11 @@ import useSWR, { mutate as globalMutate } from 'swr'
 import type { BillingState } from './types'
 import { getWorkspaceId } from '@/app/(app)/studio/_lib/workspace'
 
-const fetcher = (url: string) => fetch(url).then(r => r.json())
+const fetcher = async (url: string) => {
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(`billing state fetch failed: ${r.status}`)
+  return r.json()
+}
 
 function billingStateKey(wsId: string) {
   return `/api/billing/state?workspace_id=${wsId}`

@@ -28,6 +28,7 @@ import { useStudioFormStore } from '@/lib/stores/studio-form-store';
 import { ToolPanel } from './_components/tool/ToolPanel';
 import { Output } from './_components/output/Output';
 import { useBillingModal } from '@/lib/billing/use-billing-modal';
+import { refreshBillingStateCache } from '@/lib/billing/use-billing-state';
 import { BuyCreditsModal } from './_components/billing/BuyCreditsModal';
 import { PlanSelectionModal } from './_components/billing/PlanSelectionModal';
 import { useActors } from './_lib/use-actors';
@@ -42,11 +43,19 @@ export default function StudioPage() {
       showToast(`We have refunded ${credits} credits`, 'success');
       refreshWalletCache();
     },
-    onJobCompleted: () => refreshHistory(),
+    onJobCompleted: () => { refreshHistory(); refreshBillingStateCache(); },
   });
   const showResultsRef = useRef<(() => void) | null>(null);
   const billing = useBillingModal();
   const { checkAndGenerate } = billing;
+
+  // First-video at cost: trial users who haven't generated a video yet.
+  // Local flag hides the discount immediately after the first video is fired off.
+  const [firstVideoFired, setFirstVideoFired] = useState(false);
+  const isFirstVideo =
+    !firstVideoFired &&
+    billing.billingState?.type === 'trial_active' &&
+    !billing.billingState.trial.first_video_generated;
   const { uploadActor, isAdmin } = useActors();
   const pendingEvent = useStudioFormStore(s => s.pendingEvent);
   const [showWelcome, setShowWelcome] = useState(false);
@@ -291,12 +300,17 @@ export default function StudioPage() {
         const imgControls = tool === 'image.create' ? f.imageCreate.controls : f.remix.controls;
         creditCost = getCreditCost(modelId, tool, { resolution: imgControls.resolution as string, quality: imgControls.quality as string });
       } else if (tool === 'video.create') {
-        creditCost = getCreditCost(modelId, 'video', { quality: f.videoCreate.quality, draft: f.videoCreate.draftMode, duration: f.videoCreate.duration });
+        creditCost = getCreditCost(modelId, 'video', { quality: f.videoCreate.quality, draft: f.videoCreate.draftMode, duration: f.videoCreate.duration, firstVideo: isFirstVideo });
       } else if (tool === 'video.lipsync') {
-        creditCost = getCreditCost(modelId, 'lipsync', { resolution: f.lipsync.resolution, draft: f.lipsync.draftMode, duration: f.lipsync.audioConfig?.duration });
+        creditCost = getCreditCost(modelId, 'lipsync', { resolution: f.lipsync.resolution, draft: f.lipsync.draftMode, duration: f.lipsync.audioConfig?.duration, firstVideo: isFirstVideo });
       }
 
       const jobInput = { tool, model_id: vendorModelId, vendor, prompt, payload, result_type: kind, credit_cost: creditCost };
+
+      // Hide the first-video discount immediately after firing
+      if (isFirstVideo && (tool === 'video.create' || tool === 'video.lipsync')) {
+        setFirstVideoFired(true);
+      }
 
       await Promise.all(
         Array.from({ length: numGenerations }, () =>
@@ -312,7 +326,7 @@ export default function StudioPage() {
     } finally {
       setSubmitting(false);
     }
-  }, [media, editTool, numGenerations, submitJob, trackJob, showToast]);
+  }, [media, editTool, numGenerations, submitJob, trackJob, showToast, isFirstVideo]);
 
   // Handle audio-model mismatch: switch model and regenerate
   const pendingGenerateRef = useRef(false);
@@ -352,12 +366,12 @@ export default function StudioPage() {
         : (f.imageCreate.model === 'auto' ? 'nano-banana-2' : f.imageCreate.model);
       cost = getCreditCost(mid, editTool === 'remix' ? 'image.remix' : 'image.create', { resolution: ctrl.resolution as string, quality: ctrl.quality as string });
     } else if (editTool === 'create') {
-      cost = getCreditCost(f.videoCreate.model || 'seedance2', 'video', { quality: f.videoCreate.quality, draft: f.videoCreate.draftMode, duration: f.videoCreate.duration });
+      cost = getCreditCost(f.videoCreate.model || 'seedance2', 'video', { quality: f.videoCreate.quality, draft: f.videoCreate.draftMode, duration: f.videoCreate.duration, firstVideo: isFirstVideo });
     } else if (editTool === 'lipsync') {
-      cost = getCreditCost(f.lipsync.model || 'seedance2', 'lipsync', { resolution: f.lipsync.resolution, draft: f.lipsync.draftMode, duration: f.lipsync.audioConfig?.duration });
+      cost = getCreditCost(f.lipsync.model || 'seedance2', 'lipsync', { resolution: f.lipsync.resolution, draft: f.lipsync.draftMode, duration: f.lipsync.audioConfig?.duration, firstVideo: isFirstVideo });
     }
     checkAndGenerate(cost * numGenerations, generate);
-  }, [generate, media, editTool, checkAndGenerate, numGenerations]);
+  }, [generate, media, editTool, checkAndGenerate, numGenerations, isFirstVideo]);
 
   // Derive mismatch modal data during render (rerender-derived-state-no-effect)
   const mismatchCurrentModel = mismatch ? MODELS_LIPSYNC.find(m => m.id === mismatch.modelId) : undefined;
@@ -377,7 +391,8 @@ export default function StudioPage() {
         submitting={submitting}
         numGenerations={numGenerations}
         onNumGenerationsChange={setNumGenerations}
-        maxGenerations={genLimits.max}
+        maxGenerations={isFirstVideo && media === 'video' ? 1 : genLimits.max}
+        isFirstVideo={isFirstVideo}
       />
       <div
         className="gutter"

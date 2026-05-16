@@ -41,6 +41,7 @@ export interface JobRow {
   completed_at: string | null;
   dispatched_at: string | null;
   dismissed: boolean;
+  is_first_video: boolean;
 }
 
 /** API response shape. Aliased to JobRow now; can diverge later. */

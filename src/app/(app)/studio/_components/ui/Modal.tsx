@@ -10,18 +10,30 @@ interface ModalProps {
   children: React.ReactNode;
   /** Max-width of the modal card. Default 420px. */
   width?: number;
+  /** When true, overlay click and Escape won't close the modal, and the default X button is hidden. */
+  preventDismiss?: boolean;
 }
 
 /** Base modal shell — Radix Dialog with Vynlo design system styling. */
-export function Modal({ open, onOpenChange, children, width = 420 }: ModalProps) {
+export function Modal({ open, onOpenChange, children, width = 420, preventDismiss }: ModalProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="vc-modal__overlay" />
-        <Dialog.Content className="vc-modal__content" onClick={e => e.stopPropagation()} style={{ maxWidth: width }}>
-          <Dialog.Close className="vc-modal__close" aria-label="Close">
-            <Icon name="close" />
-          </Dialog.Close>
+        <Dialog.Content
+          className="vc-modal__content"
+          onClick={e => e.stopPropagation()}
+          style={{ maxWidth: width }}
+          {...(preventDismiss && {
+            onInteractOutside: (e: Event) => e.preventDefault(),
+            onEscapeKeyDown: (e: KeyboardEvent) => e.preventDefault(),
+          })}
+        >
+          {!preventDismiss && (
+            <Dialog.Close className="vc-modal__close" aria-label="Close">
+              <Icon name="close" />
+            </Dialog.Close>
+          )}
           {children}
         </Dialog.Content>
       </Dialog.Portal>

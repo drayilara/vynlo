@@ -30,7 +30,7 @@ export function HomeView({ displayName, hasAssets, loading, onCreateFirstAd, onC
                     onClick={onCreateVideoAd}
                   >
                     <Icon name="videocam" />
-                    <span>Create video ad</span>
+                    <span>Create video</span>
                   </button>
                   <button
                     className="home__cta"
@@ -38,7 +38,7 @@ export function HomeView({ displayName, hasAssets, loading, onCreateFirstAd, onC
                     onClick={onCreateImageAd}
                   >
                     <Icon name="image" />
-                    <span>Create image ad</span>
+                    <span>Create image</span>
                   </button>
                 </>
               ) : (
@@ -48,7 +48,7 @@ export function HomeView({ displayName, hasAssets, loading, onCreateFirstAd, onC
                   onClick={onCreateFirstAd}
                 >
                   <Icon name="auto_awesome" />
-                  <span>Create your first ad</span>
+                  <span>Create a UGC video</span>
                 </button>
               )}
             </div>

@@ -65,7 +65,6 @@ export function StepActor({ actors, value, onChange, onSeeAll }: StepActorProps)
                 </button>
               </div>
               <div className="activation__actor-name">{capitalize(actor.name)}</div>
-              <div className="activation__actor-tag">{actor.vertical}</div>
             </div>
           );
         })}

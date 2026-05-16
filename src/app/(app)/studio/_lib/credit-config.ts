@@ -18,6 +18,10 @@ interface CreditEntry {
   draft?: number | Record<string, number>;
   /** Flat surcharge added to the final cost (e.g. TTS/audio generation fee) */
   surcharge?: number;
+  /** At-cost pricing for first video (trial users only) */
+  firstVideo?: number | Record<string, number>;
+  /** At-cost pricing for first video in draft mode */
+  firstVideoDraft?: number | Record<string, number>;
 }
 
 /**
@@ -36,18 +40,26 @@ export const CREDIT_TABLE: Record<string, CreditEntry> = {
   // ── Video Create (per-second, varies by quality/resolution) ──
   'seedance2.video':     { mode: 'per_second', base: 9,
                            byResolution: { '480p': 4, '720p': 9, '1080p': 21 },
-                           draft: { '480p': 4, '720p': 7 } },
+                           draft: { '480p': 4, '720p': 7 },
+                           firstVideo: { '480p': 1, '720p': 3, '1080p': 6 },
+                           firstVideoDraft: { '480p': 1, '720p': 2 } },
   'kling3.video':        { mode: 'per_second', base: 4,
-                           byResolution: { standard: 4, cinema: 6 } },
-  'veo3.video':          { mode: 'flat', base: 80, draft: 16 },
+                           byResolution: { standard: 4, cinema: 6 },
+                           firstVideo: { standard: 1, cinema: 2 } },
+  'veo3.video':          { mode: 'flat', base: 80, draft: 16,
+                           firstVideo: 20, firstVideoDraft: 4 },
 
   // ── Lip Sync (per-second + 1 credit surcharge for potential TTS/audio generation) ──
   'seedance2.lipsync':   { mode: 'per_second', base: 9,
                            byResolution: { '480p': 4, '720p': 9, '1080p': 21 },
-                           draft: { '480p': 4, '720p': 7 }, surcharge: 1 },
-  'omnihuman1.5':        { mode: 'per_second', base: 7, surcharge: 1 },
+                           draft: { '480p': 4, '720p': 7 },
+                           firstVideo: { '480p': 1, '720p': 3, '1080p': 6 },
+                           firstVideoDraft: { '480p': 1, '720p': 2 }, surcharge: 1 },
+  'omnihuman1.5':        { mode: 'per_second', base: 7,
+                           firstVideo: 2, surcharge: 1 },
   'heygen':              { mode: 'per_second', base: 2,
-                           byResolution: { '720p': 2, '1080p': 2, '4k': 3 }, surcharge: 1 },
+                           byResolution: { '720p': 2, '1080p': 2, '4k': 3 },
+                           firstVideo: { '720p': 1, '1080p': 1, '4k': 1 }, surcharge: 1 },
 };
 
 // ── Lookup helpers ──
@@ -99,13 +111,37 @@ export interface CreditRate {
 export function getCreditRate(
   modelId: string,
   tool: string,
-  opts: { resolution?: string; quality?: string; draft?: boolean } = {},
+  opts: { resolution?: string; quality?: string; draft?: boolean; firstVideo?: boolean } = {},
 ): CreditRate {
   const entry = getEntry(modelId, tool);
   if (!entry) return { mode: 'flat', rate: 0, surcharge: 0 };
 
   const s = entry.surcharge ?? 0;
   const keys = getResolutionKeys(opts);
+
+  // First video + draft mode (at-cost draft rate for trial users)
+  if (opts.firstVideo && opts.draft && entry.firstVideoDraft != null) {
+    if (typeof entry.firstVideoDraft === 'number') {
+      return { mode: entry.mode, rate: entry.firstVideoDraft, surcharge: s };
+    }
+    for (const k of keys) {
+      if (entry.firstVideoDraft[k] != null) return { mode: entry.mode, rate: entry.firstVideoDraft[k], surcharge: s };
+    }
+    const first = Object.values(entry.firstVideoDraft)[0];
+    if (first != null) return { mode: entry.mode, rate: first, surcharge: s };
+  }
+
+  // First video (at-cost rate for trial users)
+  if (opts.firstVideo && entry.firstVideo != null) {
+    if (typeof entry.firstVideo === 'number') {
+      return { mode: entry.mode, rate: entry.firstVideo, surcharge: s };
+    }
+    for (const k of keys) {
+      if (entry.firstVideo[k] != null) return { mode: entry.mode, rate: entry.firstVideo[k], surcharge: s };
+    }
+    const first = Object.values(entry.firstVideo)[0];
+    if (first != null) return { mode: entry.mode, rate: first, surcharge: s };
+  }
 
   // Draft mode
   if (opts.draft && entry.draft != null) {
@@ -138,7 +174,7 @@ export function getCreditRate(
 export function getCreditCost(
   modelId: string,
   tool: string,
-  opts: { resolution?: string; quality?: string; draft?: boolean; duration?: number } = {},
+  opts: { resolution?: string; quality?: string; draft?: boolean; duration?: number; firstVideo?: boolean } = {},
 ): number {
   const entry = getEntry(modelId, tool);
   const surcharge = entry?.surcharge ?? 0;

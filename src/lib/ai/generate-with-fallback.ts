@@ -6,18 +6,9 @@ import type { z } from 'zod';
 const PRIMARY = anthropic('claude-sonnet-4-6');
 const FALLBACK = openai('gpt-4o');
 
-/** 4xx errors are client-side bugs — don't waste a fallback call on them. */
-function isClientError(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false;
-  const status = 'statusCode' in err ? (err as { statusCode: number }).statusCode : null;
-  if (status && status >= 400 && status < 500) return true;
-  if ('lastError' in err) return isClientError((err as { lastError: unknown }).lastError);
-  return false;
-}
-
 /**
  * generateText with automatic fallback from Claude → GPT-4o.
- * Falls back on server errors, overload, timeouts. Throws on 4xx (client bugs).
+ * Any error from Claude immediately falls back to GPT-4o.
  */
 export async function generateTextWithFallback(
   opts: Omit<Parameters<typeof generateText>[0], 'model'>,
@@ -25,7 +16,6 @@ export async function generateTextWithFallback(
   try {
     return await generateText({ ...opts, model: PRIMARY, maxRetries: 1 });
   } catch (err) {
-    if (isClientError(err)) throw err;
     console.warn('[ai] primary (Claude) failed, falling back to GPT-4o:', err);
     return await generateText({ ...opts, model: FALLBACK });
   }
@@ -33,7 +23,7 @@ export async function generateTextWithFallback(
 
 /**
  * generateObject with automatic fallback from Claude → GPT-4o.
- * Falls back on server errors, overload, timeouts. Throws on 4xx (client bugs).
+ * Any error from Claude immediately falls back to GPT-4o.
  */
 export async function generateObjectWithFallback<T extends z.ZodType>(
   opts: Omit<Parameters<typeof generateObject>[0], 'model' | 'schema' | 'output'> & { schema: T },
@@ -41,7 +31,6 @@ export async function generateObjectWithFallback<T extends z.ZodType>(
   try {
     return await generateObject({ ...opts, model: PRIMARY, maxRetries: 1 });
   } catch (err) {
-    if (isClientError(err)) throw err;
     console.warn('[ai] primary (Claude) failed, falling back to GPT-4o:', err);
     return await generateObject({ ...opts, model: FALLBACK });
   }

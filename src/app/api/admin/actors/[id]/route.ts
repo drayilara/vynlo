@@ -27,6 +27,7 @@ export async function PATCH(
   if (body.vertical !== undefined) updates.vertical = body.vertical;
   if (body.sort_order !== undefined) updates.sort_order = body.sort_order;
   if (body.active !== undefined) updates.active = body.active;
+  if (body.featured !== undefined) updates.featured = body.featured;
 
   if (Object.keys(updates).length === 0) {
     return NextResponse.json({ error: 'Nothing to update' }, { status: 400 });

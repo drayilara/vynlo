@@ -9,7 +9,7 @@ import { getWorkspaceId } from '@/app/(app)/studio/_lib/workspace'
 export type BillingModalState =
   | null
   | { type: 'buy_credits'; shortfall?: number }
-  | { type: 'plan_selection'; context: 'resubscribe' | 'trial_ended' }
+  | { type: 'plan_selection'; context: 'resubscribe' | 'trial_ended' | 'insufficient_credits' }
 
 // ─── Hook ───────────────────────────────────────────────
 
@@ -23,11 +23,20 @@ export function useBillingModal() {
 
   const { state: billingState, balance, isLoading, mutate } = useBillingState(workspaceId)
 
+  // Derive primitive flags to avoid object-reference deps in callbacks
+  const billingType = billingState?.type ?? null
+  const isTrialActive = billingType === 'trial_active'
+
   const close = useCallback(() => setModalState(null), [])
 
   const openBuyCredits = useCallback((shortfall?: number) => {
+    // Trial users can't buy credit packs — route to plan selection
+    if (isTrialActive) {
+      setModalState({ type: 'plan_selection', context: 'insufficient_credits' })
+      return
+    }
     setModalState({ type: 'buy_credits', shortfall })
-  }, [])
+  }, [isTrialActive])
 
 
   /**
@@ -35,35 +44,39 @@ export function useBillingModal() {
    * If allowed, calls generateFn. Otherwise opens the appropriate modal.
    */
   const checkAndGenerate = useCallback((creditCost: number, generateFn: () => void) => {
-    if (!billingState || isLoading) return
+    if (!billingType || isLoading) return
 
     // No billing → redirect to /activate
-    if (billingState.type === 'none') {
+    if (billingType === 'none') {
       window.location.href = `/workspace/${workspaceId}/activate`
       return
     }
 
     // Revoked → resubscribe
-    if (billingState.type === 'revoked') {
+    if (billingType === 'revoked') {
       setModalState({ type: 'plan_selection', context: 'resubscribe' })
       return
     }
 
     // Trial locked → trial ended
-    if (billingState.type === 'trial_locked') {
+    if (billingType === 'trial_locked') {
       setModalState({ type: 'plan_selection', context: 'trial_ended' })
       return
     }
 
     // Has access — check credits
     if (balance < creditCost) {
-      setModalState({ type: 'buy_credits', shortfall: creditCost - balance })
+      if (isTrialActive) {
+        setModalState({ type: 'plan_selection', context: 'insufficient_credits' })
+      } else {
+        setModalState({ type: 'buy_credits', shortfall: creditCost - balance })
+      }
       return
     }
 
     // All clear
     generateFn()
-  }, [billingState, balance, isLoading, workspaceId])
+  }, [billingType, isTrialActive, balance, isLoading, workspaceId])
 
   return {
     modalState,

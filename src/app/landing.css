@@ -1,0 +1,336 @@
+/* ============================================================
+   Vynlo Landing Page — Styles
+   ============================================================ */
+
+/* ---- Design system tokens (scoped to .vynlo to override shadcn) ---- */
+.vynlo {
+  /* Green CTA */
+  --accent:              #00FF6A;
+  --accent-hover:        #00E85F;
+  --on-accent:           #080808;
+  --accent-20:           rgba(0,255,106,0.20);
+  --accent-30:           rgba(0,255,106,0.30);
+
+  /* Surfaces */
+  --bg:                  #080808;
+  --surface:             #111111;
+  --surface-low:         #1A1A1A;
+  --surface-high:        #222222;
+  --surface-highest:     #2C2C2C;
+  --dim:                 #444444;
+
+  /* Text */
+  --fg:                  #F2F2F2;
+  --fg-variant:          #A0A0A0;
+  --muted:               #888888;
+  --muted-2:             #737373;
+  --muted-3:             #606060;
+  --muted-4:             #A0A0A0;
+
+  /* Borders */
+  --border:              #1E1E1E;
+  --border-default:      #2A2A2A;
+  --border-strong:       #3A3A3A;
+  --border-emphasis:     #505050;
+  --border-faint:        rgba(255, 255, 255, 0.05);
+
+  /* Interactive */
+  --interactive-hover:   #2C2C2C;
+  --interactive-active:  #333333;
+  --interactive-selected:#222222;
+
+  /* Semantic */
+  --error:               #FF4444;
+  --success:             #4ADE80;
+
+  /* Shadows & Glow */
+  --shadow-sm:         0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md:         0 4px 12px rgba(0, 0, 0, 0.5);
+  --shadow-2xl:        0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  --glow-green:        0 0 60px rgba(0, 255, 133, 0.15);
+  --glow-green-sm:     0 0 20px rgba(0, 255, 133, 0.15);
+  --glow-cta:          0 12px 32px -4px rgba(0, 255, 133, 0.10);
+  --glow-cta-strong:   0 8px 24px -4px rgba(0, 255, 133, 0.20);
+
+  /* Motion */
+  --ease-out:     cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur-fast:     150ms;
+  --dur-base:     200ms;
+  --dur-enter:    500ms;
+
+  /* Base styles */
+  background: var(--bg);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ---- Rocket CTA animations ---- */
+@keyframes vynlo-rocket-float {
+  0%   { transform: translateY(0)    rotate(-0.6deg); }
+  25%  { transform: translateY(-6px) rotate(0.4deg); }
+  50%  { transform: translateY(-3px) rotate(-0.4deg); }
+  75%  { transform: translateY(-8px) rotate(0.6deg); }
+  100% { transform: translateY(0)    rotate(-0.6deg); }
+}
+@keyframes vynlo-rocket-glow {
+  0%, 100% { filter: drop-shadow(0 0 40px rgba(0,255,106,0.5)) drop-shadow(0 0 80px rgba(0,255,106,0.25)); }
+  50%      { filter: drop-shadow(0 0 60px rgba(0,255,106,0.7)) drop-shadow(0 0 120px rgba(0,255,106,0.35)); }
+}
+@keyframes vynlo-exhaust {
+  0%, 100% { opacity: 0.7; transform: translate(-50%, 0) scaleY(1) scaleX(1); }
+  50%      { opacity: 1;   transform: translate(-50%, 0) scaleY(1.15) scaleX(1.08); }
+}
+@keyframes vynlo-radar-pulse {
+  0%   { transform: translate(-50%, -50%) scale(0.18); opacity: 0; }
+  15%  { opacity: 0.55; }
+  100% { transform: translate(-50%, -50%) scale(1.05); opacity: 0; }
+}
+
+.vynlo-rocket-anim {
+  will-change: transform, filter;
+  animation:
+    vynlo-rocket-float 3.6s ease-in-out infinite,
+    vynlo-rocket-glow  2.4s ease-in-out infinite;
+}
+.vynlo-exhaust-anim {
+  will-change: transform;
+  animation: vynlo-exhaust 1.6s ease-in-out infinite;
+  transform-origin: top center;
+}
+.vynlo-pulse-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 880px;
+  height: 880px;
+  border-radius: 9999px;
+  border: 1px solid rgba(0,255,106,0.4);
+  pointer-events: none;
+  animation: vynlo-radar-pulse 4s ease-out infinite;
+  z-index: 1;
+}
+.vynlo-pulse-ring.d1 { animation-delay: 1.3s; }
+.vynlo-pulse-ring.d2 { animation-delay: 2.6s; }
+
+/* ---- Orbit card float ---- */
+@keyframes orbit-float {
+  0%   { transform: translate(-50%, -50%) translateY(0); }
+  50%  { transform: translate(-50%, -50%) translateY(-8px); }
+  100% { transform: translate(-50%, -50%) translateY(0); }
+}
+.orbit-card {
+  will-change: transform;
+  animation: orbit-float 4s ease-in-out infinite;
+  transition: border-color 200ms, box-shadow 200ms;
+}
+.orbit-card:hover {
+  border-color: rgba(0,255,106,0.25) !important;
+  box-shadow: 0 12px 32px -12px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.04), 0 0 20px rgba(0,255,106,0.08) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-card,
+  .vynlo-rocket-anim,
+  .vynlo-exhaust-anim,
+  .vynlo-pulse-ring { animation: none; }
+}
+
+/* ---- Brands marquee (500+ stat card) ---- */
+@keyframes brands-scroll-left {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes brands-scroll-right {
+  0%   { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+.brands-marquee-left  { will-change: transform; animation: brands-scroll-left  25s linear infinite; }
+.brands-marquee-right { will-change: transform; animation: brands-scroll-right 25s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .brands-marquee-left,
+  .brands-marquee-right { animation: none; }
+}
+
+/* ---- Ecomm visual — status animations ---- */
+.ecomm-spinner {
+  animation: vynlo-spin 1.2s linear infinite;
+}
+@keyframes vynlo-spin {
+  to { transform: rotate(360deg); }
+}
+.ecomm-ellipsis .ecomm-dot {
+  opacity: 0;
+  animation: ecomm-dot-pulse 1.4s ease-in-out infinite;
+}
+.ecomm-ellipsis .ecomm-dot:nth-child(2) { animation-delay: 0.2s; }
+.ecomm-ellipsis .ecomm-dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes ecomm-dot-pulse {
+  0%, 60%, 100% { opacity: 0; }
+  30% { opacity: 1; }
+}
+.ecomm-spinner { will-change: transform; }
+@media (prefers-reduced-motion: reduce) {
+  .ecomm-spinner { animation: none; }
+  .ecomm-ellipsis .ecomm-dot { animation: none; opacity: 1; }
+}
+
+/* ---- FAQ accordion transition ---- */
+.faq-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-base) var(--ease-out);
+}
+.faq-body.open {
+  grid-template-rows: 1fr;
+}
+
+/* ---- Proof mobile scroll — hide scrollbar ---- */
+.proof-scroll::-webkit-scrollbar { display: none; }
+.proof-scroll { scrollbar-width: none; }
+
+/* ---- Edge fade overlays for proof strip ---- */
+.proof-fade-left {
+  background: linear-gradient(to right, var(--bg) 0%, rgba(8,8,8,0.7) 50%, transparent 100%);
+}
+.proof-fade-right {
+  background: linear-gradient(to left, var(--bg) 0%, rgba(8,8,8,0.7) 50%, transparent 100%);
+}
+
+/* ---- Comparison table column highlight ---- */
+.comp-highlight-col {
+  background: linear-gradient(180deg, rgba(0,255,106,0.07) 0%, rgba(0,255,106,0.04) 100%);
+  border: 1px solid rgba(0,255,106,0.28);
+  box-shadow: var(--glow-green-sm);
+}
+
+/* ---- Giant footer wordmark ---- */
+.footer-wordmark {
+  -webkit-text-stroke: 1px var(--border-strong);
+  color: transparent;
+}
+.footer-wordmark-y {
+  -webkit-text-stroke: 1px rgba(0,255,106,0.45);
+}
+
+/* ---- Showcase video row (5 above-fold videos) ---- */
+@media (prefers-reduced-motion: reduce) {
+  .lp-showcase-row video,
+  .lp-capabilities-grid video { display: none; }
+}
+
+/* ============================================================
+   RESPONSIVE — Tablet (≤ 1024px)
+   ============================================================ */
+@media (max-width: 1024px) {
+  .lp-section-pad { padding-left: 32px !important; padding-right: 32px !important; }
+
+  .lp-h1 { font-size: 60px !important; line-height: 1.02 !important; }
+  .lp-h2 { font-size: 44px !important; line-height: 1.05 !important; }
+  .lp-h3 { font-size: 36px !important; line-height: 1.1 !important; }
+
+  .lp-cols-4 { grid-template-columns: repeat(2, 1fr) !important; }
+  .lp-cols-3 { grid-template-columns: repeat(3, 1fr) !important; }
+  .lp-cols-2 { grid-template-columns: 1fr !important; gap: 40px !important; }
+  .lp-cols-footer { grid-template-columns: 1.4fr 1fr 1fr !important; gap: 40px !important; padding-top: 56px !important; padding-bottom: 48px !important; }
+  .lp-cols-faq { grid-template-columns: 1fr !important; gap: 40px !important; }
+
+  .lp-nav { padding-left: 28px !important; padding-right: 28px !important; }
+
+  /* Proof row — shrink cards slightly on tablet */
+  .lp-proof-card { flex: none !important; }
+  .lp-proof-card-feat { flex: none !important; }
+
+  .lp-comparison-wrap { overflow-x: auto; padding-left: 24px !important; padding-right: 24px !important; }
+  .lp-comparison-wrap > * { min-width: 880px; }
+
+  .lp-launchpad { height: 720px !important; }
+  .lp-launchpad-svg { transform: translate(-50%, -50%) scale(0.78) !important; }
+  .lp-pulse { transform: translate(-50%, -50%) scale(0.78) !important; }
+
+  .lp-persona-card { grid-template-columns: 1fr !important; min-height: 0 !important; }
+  .lp-persona-visual { min-height: 360px !important; }
+
+  .lp-obj { grid-template-columns: 1fr !important; gap: 56px !important; }
+
+  .lp-wordmark { font-size: clamp(80px, 18vw, 200px) !important; }
+
+  /* Capability spotlights — tighter gap on tablet */
+  .lp-capabilities-grid { gap: 22px !important; }
+
+}
+
+/* ============================================================
+   RESPONSIVE — Mobile (≤ 720px)
+   ============================================================ */
+@media (max-width: 720px) {
+  .lp-section-pad { padding-left: 20px !important; padding-right: 20px !important; }
+  .lp-section-vpad { padding-top: 88px !important; padding-bottom: 88px !important; }
+
+  .lp-h1 { font-size: 40px !important; line-height: 1.04 !important; letter-spacing: -0.025em !important; }
+  .lp-h2 { font-size: 34px !important; line-height: 1.05 !important; letter-spacing: -0.025em !important; }
+  .lp-h3 { font-size: 28px !important; line-height: 1.1 !important; }
+
+  .lp-sub { font-size: 16px !important; }
+
+  .lp-cols-4, .lp-cols-3, .lp-cols-2 { grid-template-columns: 1fr !important; gap: 16px !important; }
+  .lp-cols-footer { grid-template-columns: 1fr !important; gap: 36px !important; padding-top: 48px !important; padding-bottom: 40px !important; }
+
+  .lp-nav { padding: 16px 20px !important; grid-template-columns: 1fr auto !important; }
+  .lp-nav-mid { display: none !important; }
+  .lp-nav-signin { display: none !important; }
+  .lp-nav-cta { padding: 8px 14px !important; font-size: 12px !important; }
+
+  .lp-cta-row { flex-direction: column !important; align-items: stretch !important; gap: 10px !important; width: 100% !important; max-width: 320px !important; margin-left: auto !important; margin-right: auto !important; }
+  .lp-cta-row > * { width: 100% !important; justify-content: center !important; }
+
+  /* Proof row — mobile uses separate render path, no overrides needed */
+
+  /* Issue 6: Stat cards — clip overflow, shrink dollar + avatars */
+  .lp-stat-card { min-height: 300px !important; overflow: hidden !important; }
+
+  /* Issue 5: Step cards — show mockup content on mobile */
+  .lp-step-card { min-height: 460px !important; }
+
+  .lp-segmented-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-left: 20px !important; padding-right: 20px !important; justify-content: flex-start !important; }
+  .lp-segmented-wrap::-webkit-scrollbar { display: none; }
+  .lp-segmented { flex-shrink: 0; }
+
+  .lp-persona-card { padding: 6px !important; border-radius: 20px !important; }
+  .lp-persona-copy { padding: 28px 24px 24px !important; gap: 22px !important; }
+  .lp-persona-pain { font-size: 22px !important; }
+  .lp-persona-solution { font-size: 24px !important; }
+  .lp-persona-visual { min-height: 380px !important; border-radius: 16px !important; }
+
+  /* Issue 4: Hide sellers visual on mobile — too cramped */
+  .lp-persona-visual { display: none !important; }
+
+  .lp-obj-text { gap: 22px !important; }
+  .lp-obj-quote { font-size: 22px !important; }
+  .lp-obj-glyph { font-size: 84px !important; }
+
+  /* Issue 3+11: Hide objection dashboard on mobile */
+  .lp-obj-dashboard { display: none !important; }
+
+  .lp-plan-card { padding: 30px 24px 24px !important; min-height: 0 !important; }
+  .lp-plan-price { font-size: 52px !important; }
+
+  .lp-comparison-wrap { padding-left: 16px !important; padding-right: 16px !important; }
+  .lp-comparison-wrap > * { min-width: 720px; }
+
+  .lp-launchpad { display: none !important; }
+  .lp-launchpad-tag { display: none !important; }
+
+  .lp-wordmark { font-size: 26vw !important; padding-bottom: 12px !important; }
+
+  .lp-faq-q { font-size: 18px !important; }
+  .lp-faq-answer { padding-right: 20px !important; }
+
+  /* Capability spotlights — stack on mobile */
+  .lp-capabilities-grid { grid-template-columns: 1fr !important; gap: 56px !important; }
+  .lp-capabilities-grid > div { max-width: 360px; margin: 0 auto; }
+
+}
+
+/* ---- Prevent horizontal overflow ---- */
+html, body { max-width: 100%; overflow-x: hidden; }

@@ -1,12 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import type { VideoCreateState, VideoModel } from '@/app/(app)/studio/_lib/types';
 import {
   VIDEO_MODEL_OPTIONS,
   VIDEO_QUALITY,
 } from '@/app/(app)/studio/_lib/data';
+import { getCreditRate, formatCreditLabel } from '@/app/(app)/studio/_lib/credit-config';
 import { getModelCaps, clampToModel } from '@/app/(app)/studio/_lib/video-utils';
+import { MODEL_RULES } from '@/app/(app)/studio/_lib/validation';
 import { FieldLabel } from '../ui/FieldLabel';
 import { RichPicker } from '../ui/RichPicker';
 import { RatioDropdown } from '../ui/ControlRenderer';
@@ -16,15 +18,23 @@ import { PromptModal } from '../ui/PromptModal';
 import { Icon } from '../ui/Icon';
 import { VideoImageUploader } from './VideoImageUploader';
 
-const MAX_CHARS = 20_000;
-
 interface VideoCreateFormProps {
   state: VideoCreateState;
   set: (patch: Partial<VideoCreateState>) => void;
+  isFirstVideo?: boolean;
 }
 
-export function VideoCreateForm({ state, set }: VideoCreateFormProps) {
+export function VideoCreateForm({ state, set, isFirstVideo }: VideoCreateFormProps) {
   const caps = getModelCaps(state.model);
+
+  // Override picker credit labels when first-video pricing applies
+  const modelOptions = useMemo(() => {
+    if (!isFirstVideo) return VIDEO_MODEL_OPTIONS;
+    return VIDEO_MODEL_OPTIONS.map(o => {
+      const { mode, rate, surcharge } = getCreditRate(o.id, 'video', { firstVideo: true });
+      return { ...o, credits: formatCreditLabel(mode, rate, surcharge) };
+    });
+  }, [isFirstVideo]);
   const [expanded, setExpanded] = useState(false);
 
   // Clamp values when model changes — runs as effect, not during render
@@ -33,11 +43,14 @@ export function VideoCreateForm({ state, set }: VideoCreateFormProps) {
     if (patch) set(patch);
   }, [state.model]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const maxChars = MODEL_RULES[state.model || 'seedance2']?.prompt?.maxLength;
   const charCount = state.prompt.length;
-  const charHint = `${charCount.toLocaleString()} / ${MAX_CHARS.toLocaleString()}`;
-  const charColor = charCount / MAX_CHARS > 0.95
+  const charHint = maxChars
+    ? `${charCount.toLocaleString()} / ${maxChars.toLocaleString()}`
+    : undefined;
+  const charColor = maxChars && charCount / maxChars > 0.95
     ? '#FF5555'
-    : charCount / MAX_CHARS > 0.8
+    : maxChars && charCount / maxChars > 0.8
       ? '#FFB800'
       : undefined;
 
@@ -67,7 +80,7 @@ export function VideoCreateForm({ state, set }: VideoCreateFormProps) {
             className="textarea"
             value={state.prompt}
             onChange={e => set({ prompt: e.target.value })}
-            maxLength={MAX_CHARS}
+            maxLength={maxChars}
             placeholder="Slow push on a matcha latte pouring into a glass cup, steam rising, morning light..."
           />
           <button
@@ -85,7 +98,7 @@ export function VideoCreateForm({ state, set }: VideoCreateFormProps) {
         <PromptModal
           value={state.prompt}
           onChange={v => set({ prompt: v })}
-          maxChars={MAX_CHARS}
+          maxChars={maxChars}
           charCount={charCount}
           charHint={charHint}
           charColor={charColor}
@@ -99,7 +112,7 @@ export function VideoCreateForm({ state, set }: VideoCreateFormProps) {
         <RichPicker
           value={state.model}
           onChange={(v) => set({ model: v as VideoModel })}
-          options={VIDEO_MODEL_OPTIONS}
+          options={modelOptions}
         />
       </div>
 

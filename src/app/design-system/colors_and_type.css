@@ -66,28 +66,67 @@
   --radius-2xl:   32px;   /* rounded-[2rem] — CTA card */
   --radius-full:  9999px;
 
-  /* ---------- Shadows & Glow ---------- */
-  --shadow-sm:         0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-md:         0 4px 12px rgba(0, 0, 0, 0.5);
-  --shadow-2xl:        0 25px 50px -12px rgba(0, 0, 0, 0.6);
-  --glow-green:        0 0 60px rgba(0, 255, 133, 0.15);   /* signature: center frame */
-  --glow-green-sm:     0 0 20px rgba(0, 255, 133, 0.15);   /* featured video */
+  /* ---------- 5-Level Shadow Scale (Refactoring UI) ---------- */
+  /* Each level = higher perceived elevation.                      */
+  /* Level 1: buttons. Level 3: dropdowns. Level 5: modals.       */
+  --shadow-1:  0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2:  0 2px 6px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-3:  0 4px 12px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-4:  0 12px 24px -4px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-5:  0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.3);
+  /* Legacy aliases (keep until migrated) */
+  --shadow-sm:         var(--shadow-1);
+  --shadow-md:         var(--shadow-3);
+  --shadow-2xl:        var(--shadow-5);
+  /* Accent glow */
+  --glow-green:        0 0 60px rgba(0, 255, 133, 0.15);
+  --glow-green-sm:     0 0 20px rgba(0, 255, 133, 0.15);
   --glow-cta:          0 12px 32px -4px rgba(0, 255, 133, 0.10);
   --glow-cta-strong:   0 8px 24px -4px rgba(0, 255, 133, 0.20);
 
-  /* ---------- Spacing (8px base) ---------- */
-  --space-1:   4px;
-  --space-1-5: 6px;
-  --space-2:   8px;
-  --space-3:   12px;
-  --space-4:   16px;
-  --space-6:   24px;
-  --space-8:   32px;
-  --space-12:  48px;
-  --space-16:  64px;
-  --space-20:  80px;
-  --space-24:  96px;
+  /* ---------- Spacing & Sizing Scale (Refactoring UI) ---------- */
+  /* Each step ~25% larger than the previous.                      */
+  /* Use for margin, padding, gap, width, height.                  */
+  /* ONLY use values from this scale — no arbitrary px.            */
+  --space-1:     4px;
+  --space-2:     8px;
+  --space-3:    12px;
+  --space-4:    16px;
+  --space-6:    24px;
+  --space-8:    32px;
+  --space-12:   48px;
+  --space-16:   64px;
+  --space-24:   96px;
   --space-32:  128px;
+  --space-48:  192px;
+  --space-64:  256px;
+  --space-96:  384px;
+  --space-128: 512px;
+  --space-160: 640px;
+  --space-192: 768px;
+
+  /* ---------- Type Scale (Refactoring UI hand-crafted) ---------- */
+  /* ONLY use sizes from this scale — no arbitrary text-[Xpx].     */
+  /* Line-height is inversely proportional to font size.            */
+  --text-xs:     12px;   /* line-height: 1.6  — captions, badges          */
+  --text-sm:     14px;   /* line-height: 1.55 — small body, labels        */
+  --text-base:   16px;   /* line-height: 1.5  — body text (base)          */
+  --text-md:     18px;   /* line-height: 1.45 — lead paragraphs           */
+  --text-lg:     20px;   /* line-height: 1.4  — h5, large body, sub-heads */
+  --text-xl:     24px;   /* line-height: 1.35 — h4, section labels        */
+  --text-2xl:    30px;   /* line-height: 1.25 — h3 mobile                 */
+  --text-3xl:    36px;   /* line-height: 1.2  — h3                        */
+  --text-4xl:    48px;   /* line-height: 1.1  — h2, h1 mobile             */
+  --text-5xl:    60px;   /* line-height: 1.05 — h1 tablet                 */
+  --text-6xl:    72px;   /* line-height: 1.0  — h1 desktop                */
+
+  /* ---------- Font Weights ---------- */
+  /* Two weights for body (400, 500), two for emphasis (600, 700). */
+  /* Never use weights below 400 in UI.                            */
+  --weight-normal:   400;
+  --weight-medium:   500;
+  --weight-semibold: 600;
+  --weight-bold:     700;
 
   /* ---------- Z-index ---------- */
   --z-base:     0;
@@ -122,10 +161,11 @@ html.vynlo,
 }
 
 /* ---- Display / Headings (Space Grotesk 700) ---- */
+/* Sizes from the type scale. Line-height inversely proportional. */
 .vynlo h1, .vynlo .h1 {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 72px;
+  font-weight: var(--weight-bold);
+  font-size: var(--text-6xl);    /* 72px */
   line-height: 1.0;
   letter-spacing: -0.025em;
   color: var(--fg);
@@ -133,8 +173,8 @@ html.vynlo,
 }
 .vynlo h2, .vynlo .h2 {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 40px;
+  font-weight: var(--weight-bold);
+  font-size: var(--text-4xl);    /* 48px */
   line-height: 1.1;
   letter-spacing: -0.025em;
   color: var(--fg);
@@ -142,8 +182,8 @@ html.vynlo,
 }
 .vynlo h3, .vynlo .h3 {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 36px;
+  font-weight: var(--weight-bold);
+  font-size: var(--text-3xl);    /* 36px */
   line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--fg);
@@ -151,17 +191,17 @@ html.vynlo,
 }
 .vynlo h4, .vynlo .h4 {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 20px;
-  line-height: 1.3;
+  font-weight: var(--weight-bold);
+  font-size: var(--text-xl);     /* 24px */
+  line-height: 1.35;
   letter-spacing: -0.015em;
   color: var(--fg);
   margin: 0;
 }
 .vynlo h5, .vynlo .h5 {
   font-family: var(--font-body);
-  font-weight: 600;
-  font-size: 16px;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-lg);     /* 20px */
   line-height: 1.4;
   letter-spacing: -0.01em;
   color: var(--fg);
@@ -169,19 +209,20 @@ html.vynlo,
 }
 .vynlo h6, .vynlo .h6 {
   font-family: var(--font-body);
-  font-weight: 600;
-  font-size: 12px;
-  line-height: 1.4;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-xs);     /* 12px */
+  line-height: 1.6;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
   margin: 0;
 }
 
-/* ---- Hero — mobile ---- */
+/* ---- Headings — mobile ---- */
 @media (max-width: 768px) {
-  .vynlo h1, .vynlo .h1 { font-size: 48px; }
-  .vynlo h3, .vynlo .h3 { font-size: 30px; }
+  .vynlo h1, .vynlo .h1 { font-size: var(--text-4xl); }  /* 72→48 */
+  .vynlo h2, .vynlo .h2 { font-size: var(--text-3xl); }  /* 48→36 */
+  .vynlo h3, .vynlo .h3 { font-size: var(--text-2xl); }  /* 36→30 */
 }
 
 /* ---- Accent phrase inside a heading ---- */
@@ -195,32 +236,39 @@ html.vynlo,
 /* ---- Body text ---- */
 .vynlo p, .vynlo .p {
   font-family: var(--font-body);
-  font-weight: 400;
-  font-size: 16px;
-  line-height: 1.7;
+  font-weight: var(--weight-normal);
+  font-size: var(--text-base);   /* 16px */
+  line-height: 1.5;
   color: var(--fg-variant);
   max-width: 680px;
   margin: 0;
 }
 .vynlo .lead {
   font-family: var(--font-body);
-  font-weight: 400;
-  font-size: 20px;
-  line-height: 1.625;
+  font-weight: var(--weight-normal);
+  font-size: var(--text-lg);     /* 20px */
+  line-height: 1.4;
   color: var(--fg-variant);
   max-width: 32rem;
 }
+.vynlo .body-md {
+  font-family: var(--font-body);
+  font-weight: var(--weight-normal);
+  font-size: var(--text-md);     /* 18px */
+  line-height: 1.45;
+  color: var(--fg-variant);
+}
 .vynlo .small {
   font-family: var(--font-body);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: var(--text-sm);     /* 14px */
+  line-height: 1.55;
   color: var(--muted);
 }
 .vynlo .caption {
   font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.5;
+  font-size: var(--text-xs);     /* 12px */
+  font-weight: var(--weight-normal);
+  line-height: 1.6;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted-3);
@@ -229,47 +277,48 @@ html.vynlo,
 /* ---- UI labels ---- */
 .vynlo .label-nav {
   font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--text-sm);     /* 14px */
+  font-weight: var(--weight-bold);
   letter-spacing: -0.025em;
   color: var(--fg);
 }
 .vynlo .label-badge {
   font-family: var(--font-body);
-  font-size: 10px;
-  font-weight: 700;
+  font-size: var(--text-xs);     /* 12px — bumped from 10px to stay on scale */
+  font-weight: var(--weight-bold);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--accent);
 }
 .vynlo .label-proof {
   font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 400;
+  font-size: var(--text-sm);     /* 14px */
+  font-weight: var(--weight-normal);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted-4);
 }
 .vynlo .label-logo {
   font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 700;
+  font-size: var(--text-xl);     /* 24px */
+  font-weight: var(--weight-bold);
   letter-spacing: -0.05em;
   color: var(--fg);
 }
 .vynlo .label-logo .y { color: var(--accent); }
 
 /* ---- Binding (Krug): headings belong to content below ---- */
-.vynlo .prose h2 { margin-top: 64px; margin-bottom: 16px; }
-.vynlo .prose h3 { margin-top: 40px; margin-bottom: 12px; }
-.vynlo .prose h4 { margin-top: 32px; margin-bottom:  8px; }
+/* Space between groups > space within groups.                    */
+.vynlo .prose h2 { margin-top: var(--space-16); margin-bottom: var(--space-4); }
+.vynlo .prose h3 { margin-top: var(--space-12); margin-bottom: var(--space-3); }
+.vynlo .prose h4 { margin-top: var(--space-8);  margin-bottom: var(--space-2); }
 
 /* ---- Mono (rarely used; reserved for code blocks) ---- */
 .vynlo code, .vynlo .mono {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 13px;
+  font-size: var(--text-sm);     /* 14px — closest on-scale to 13px */
   background: var(--surface-high);
-  padding: 2px 6px;
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--fg);
 }

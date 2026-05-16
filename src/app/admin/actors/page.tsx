@@ -31,6 +31,7 @@ interface SystemActor {
   vertical: string;
   sort_order: number;
   active: boolean;
+  featured: boolean;
   created_at: string;
 }
 
@@ -38,12 +39,13 @@ const GENDER_OPTS = ['female', 'male'];
 const AGE_OPTS = ['18-25', '25-35', '35+'];
 const VERTICAL_OPTS = ['beauty', 'fitness', 'fashion', 'professional'];
 
-function SortableRow({ actor, selected, onToggle, onEdit, onToggleActive, onDelete }: {
+function SortableRow({ actor, selected, onToggle, onEdit, onToggleActive, onToggleFeatured, onDelete }: {
   actor: SystemActor;
   selected: boolean;
   onToggle: (id: string) => void;
   onEdit: (a: SystemActor) => void;
   onToggleActive: (a: SystemActor) => void;
+  onToggleFeatured: (a: SystemActor) => void;
   onDelete: (a: SystemActor) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: actor.id });
@@ -75,6 +77,11 @@ function SortableRow({ actor, selected, onToggle, onEdit, onToggleActive, onDele
       <td style={tdStyle}>
         <button onClick={() => onToggleActive(actor)} style={{ ...iconBtnStyle, color: actor.active ? 'var(--accent)' : 'var(--muted-2)' }}>
           {actor.active ? 'Yes' : 'No'}
+        </button>
+      </td>
+      <td style={tdStyle}>
+        <button onClick={() => onToggleFeatured(actor)} style={{ ...iconBtnStyle, color: actor.featured ? 'var(--accent)' : 'var(--muted-2)' }}>
+          {actor.featured ? 'Yes' : 'No'}
         </button>
       </td>
       <td style={tdStyle}>
@@ -210,6 +217,15 @@ export default function AdminActorsPage() {
     fetchActors();
   };
 
+  const toggleFeatured = async (actor: SystemActor) => {
+    await fetch(`/api/admin/actors/${actor.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ featured: !actor.featured }),
+    });
+    fetchActors();
+  };
+
   const deleteActor = async (actor: SystemActor) => {
     if (!confirm(`Delete "${actor.name}"?`)) return;
     await fetch(`/api/admin/actors/${actor.id}`, { method: 'DELETE' });
@@ -269,6 +285,7 @@ export default function AdminActorsPage() {
                 <th style={thStyle}>Age</th>
                 <th style={thStyle}>Niche</th>
                 <th style={thStyle}>Active</th>
+                <th style={thStyle}>Featured</th>
                 <th style={thStyle}>Actions</th>
               </tr>
             </thead>
@@ -282,6 +299,7 @@ export default function AdminActorsPage() {
                     onToggle={toggleSelect}
                     onEdit={openEdit}
                     onToggleActive={toggleActive}
+                    onToggleFeatured={toggleFeatured}
                     onDelete={deleteActor}
                   />
                 ))}

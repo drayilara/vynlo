@@ -17,7 +17,7 @@ export default function CheckoutSuccessPage() {
   const [phase, setPhase] = useState<Phase>('polling')
   const startRef = useRef(Date.now())
 
-  const { state } = useBillingState(
+  const { state, error } = useBillingState(
     workspaceId,
     phase === 'polling' ? { refreshInterval: POLL_INTERVAL } : undefined,
   )
@@ -30,10 +30,15 @@ export default function CheckoutSuccessPage() {
       setPhase('success')
     }
 
+    // If auth keeps failing for 15s, treat as timeout so user isn't stuck
+    if (error && Date.now() - startRef.current > 15_000) {
+      setPhase('timeout')
+    }
+
     if (Date.now() - startRef.current > TIMEOUT_MS) {
       setPhase('timeout')
     }
-  }, [phase, state])
+  }, [phase, state, error])
 
   // Redirect to home after success
   useEffect(() => {

@@ -24,9 +24,27 @@ export async function createJob(
   const supabase = createServiceClient();
   const creditCost = input.credit_cost ?? 0;
 
-  // 1. Billing gate — check access + sufficient credits
+  // 1. Determine billing mode first (needed for first-video check before gate)
   let billingMode: BillingMode = 'wallet';
+  let isFirstVideo = false;
+
   if (creditCost > 0) {
+    billingMode = await getBillingMode(input.workspace_id);
+
+    // First-video detection: trial users get their first video at cost
+    const isVideoTool = input.tool === 'video.create' || input.tool === 'video.lipsync';
+    if (billingMode === 'trial' && isVideoTool) {
+      const { data: trial } = await supabase
+        .from('trial_credits')
+        .select('first_video_generated')
+        .eq('workspace_id', input.workspace_id)
+        .single();
+      if (trial && !trial.first_video_generated) {
+        isFirstVideo = true;
+      }
+    }
+
+    // 2. Billing gate — check access + sufficient credits
     const gate = await canGenerate(input.workspace_id, creditCost);
     if (!gate.allowed) {
       throw new InsufficientCreditsError(
@@ -37,10 +55,9 @@ export async function createJob(
             : 'No active subscription',
       );
     }
-    billingMode = await getBillingMode(input.workspace_id);
   }
 
-  // 2. Save to DB as queued
+  // 3. Save to DB as queued
   const { data: job, error: insertError } = await supabase
     .from('jobs')
     .insert({
@@ -54,6 +71,7 @@ export async function createJob(
       result_type: input.result_type ?? null,
       credit_cost: creditCost,
       billing_mode: billingMode,
+      is_first_video: isFirstVideo,
       status: 'queued',
     })
     .select('id, status')
@@ -63,7 +81,7 @@ export async function createJob(
     throw new Error(`Failed to create job: ${insertError?.message}`);
   }
 
-  // 3. Charge credits based on billing mode
+  // 4. Charge credits based on billing mode
   if (creditCost > 0) {
     try {
       if (billingMode === 'trial') {
@@ -84,7 +102,7 @@ export async function createJob(
     }
   }
 
-  // 4. Send to Inngest for dispatch
+  // 5. Send to Inngest for dispatch
   await inngest.send({
     id: `dispatch-${job.id}`,
     name: 'jobs/dispatch.requested',

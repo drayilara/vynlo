@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { generateObjectWithFallback } from '@/lib/ai/generate-with-fallback';
+import { resizeForLLM } from '@/lib/ai/resize-for-llm';
 import { VIDEO_SCRIPT_SYSTEM_PROMPT } from '@/lib/prompts/video-script';
 
 const ScoresSchema = z.object({
@@ -101,8 +102,8 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    const imageBuf = new Uint8Array(await imageRes.arrayBuffer());
-    const imageMime = imageRes.headers.get('content-type') || 'image/png';
+    const imageRaw = new Uint8Array(await imageRes.arrayBuffer());
+    const image = await resizeForLLM(imageRaw);
 
     const userMessage = [
       productName && `Product name: ${productName}`,
@@ -116,7 +117,7 @@ export async function POST(req: NextRequest) {
       messages: [{
         role: 'user',
         content: [
-          { type: 'image', image: imageBuf, mimeType: imageMime },
+          { type: 'image', image: image.data, mimeType: image.mime },
           { type: 'text', text: userMessage },
         ],
       }],

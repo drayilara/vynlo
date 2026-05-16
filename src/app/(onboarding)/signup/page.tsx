@@ -6,30 +6,6 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/lib/auth/AuthProvider';
 
-/* ── Ad card placeholder data ── */
-const AD_CARDS = [
-  {
-    vertical: 'Fragrance',
-    hook: '"One spray and they won\'t stop asking what you\'re wearing"',
-    label: 'PERFUME AD',
-  },
-  {
-    vertical: 'Sneakers',
-    hook: '"These sold out in 11 minutes. Here\'s why."',
-    label: 'SNEAKER DROP',
-  },
-  {
-    vertical: 'Supplements',
-    hook: '"I replaced my pre-workout with this — here\'s what happened"',
-    label: 'SUPPLEMENT AD',
-  },
-  {
-    vertical: 'Beauty',
-    hook: '"My followers thought I got work done. It\'s just this serum."',
-    label: 'SKINCARE AD',
-  },
-];
-
 /* ── Progress steps ── */
 const STEPS = ['Account', 'Access', 'Studio'];
 
@@ -247,25 +223,21 @@ export default function SignUpPage() {
         </div>
       </div>
 
-      {/* ── Right panel: social proof (scrollable cards, fixed stats) ── */}
-      <div className="signup__right">
-        <div className="signup__cards-scroll">
-          <div className="signup__cards">
-            {AD_CARDS.map((card) => (
-              <div key={card.vertical} className="signup__card">
-                <div className="signup__card-preview">
-                  <span className="material-symbols-outlined signup__card-icon">play_circle</span>
-                </div>
-                <div className="signup__card-body">
-                  <span className="signup__card-label">{card.label}</span>
-                  <p className="signup__card-hook">{card.hook}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+      {/* ── Right panel: founder's note ── */}
+      <aside className="fn" aria-label="A note from our founder">
+        <div className="fn__inner">
+          <p className="fn__sentence">
+            I built Vynlo so ambitious brands with a laptop can{' '}
+            <span className="ink">outship big brands</span> with a budget.
+          </p>
+          <p className="fn__body">
+            I answer support myself, ship updates every week, and I&rsquo;m
+            not done until this is the best creative tool you&rsquo;ve ever
+            used.
+          </p>
+          <p className="fn__signoff">&mdash; Sodiq, Founder</p>
         </div>
-
-      </div>
+      </aside>
     </div>
   );
 }

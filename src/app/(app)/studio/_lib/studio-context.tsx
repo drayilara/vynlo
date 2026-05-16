@@ -30,7 +30,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const raw = localStorage.getItem('vynlo-shell-state');
       if (raw) {
         const s = JSON.parse(raw);
-        if (s.collapsed != null) setCollapsed(s.collapsed);
+        // Always start with sidebar open — don't restore collapsed state
         if (s.media) setMediaRaw(s.media);
       }
     } catch { /* noop */ }

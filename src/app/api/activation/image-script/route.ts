@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { generateTextWithFallback } from '@/lib/ai/generate-with-fallback';
+import { resizeForLLM } from '@/lib/ai/resize-for-llm';
 import { IMAGE_SCRIPT_SYSTEM_PROMPT } from '@/lib/prompts/image-script';
 
 export async function POST(req: NextRequest) {
@@ -38,21 +39,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const [productBuf, actorBuf] = await Promise.all([
+    const [productRaw, actorRaw] = await Promise.all([
       productRes.arrayBuffer().then(b => new Uint8Array(b)),
       actorRes.arrayBuffer().then(b => new Uint8Array(b)),
     ]);
 
-    const productMime = productRes.headers.get('content-type') || 'image/jpeg';
-    const actorMime = actorRes.headers.get('content-type') || 'image/jpeg';
+    // Resize to stay within LLM API image size limits
+    const [product, actor] = await Promise.all([
+      resizeForLLM(productRaw),
+      resizeForLLM(actorRaw),
+    ]);
 
     const { text } = await generateTextWithFallback({
       system: IMAGE_SCRIPT_SYSTEM_PROMPT,
       messages: [{
         role: 'user',
         content: [
-          { type: 'image', image: productBuf, mimeType: productMime },
-          { type: 'image', image: actorBuf, mimeType: actorMime },
+          { type: 'image', image: product.data, mimeType: product.mime },
+          { type: 'image', image: actor.data, mimeType: actor.mime },
           { type: 'text', text: 'Generate an image prompt for this product and actor.' },
         ],
       }],

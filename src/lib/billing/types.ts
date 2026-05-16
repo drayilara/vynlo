@@ -28,6 +28,7 @@ export interface TrialCredit {
   workspace_id: string
   credits: number
   status: 'active' | 'locked' | 'redeemed'
+  first_video_generated: boolean
   expires_at: string
   redeemed_at: string | null
   created_at: string
@@ -46,7 +47,7 @@ export interface BillingEvent {
 
 // ─── Plan types ──────────────────────────────────────────
 
-export type PlanName = 'starter' | 'creator' | 'brand' | 'agency'
+export type PlanName = 'creator' | 'brand' | 'agency'
 export type PlanInterval = 'monthly' | 'yearly'
 export type SubscriptionStatus = 'incomplete' | 'active' | 'canceled' | 'past_due' | 'revoked' | 'archived'
 

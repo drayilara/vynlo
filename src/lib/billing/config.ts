@@ -5,25 +5,21 @@ const IS_PRODUCTION = process.env.NODE_ENV === 'production'
 // ─── Subscription products ───────────────────────────────
 
 const PLAN_MAP_PRODUCTION: Record<string, PlanMeta> = {
-  'adf8ccf5-f967-4067-b21f-80b4e5ab4c77': { plan: 'starter', interval: 'monthly', rank: 1, credits: 200 },
-  '290f7bab-e9ec-4cf4-98c1-84714b126fe9': { plan: 'starter', interval: 'yearly',  rank: 1, credits: 3000 },
-  '4dee2c1d-ffe5-4083-9ca2-26050bf222d0': { plan: 'creator', interval: 'monthly', rank: 2, credits: 360 },
-  '0a9ab8da-46fb-4f92-8173-a83d927b75c9': { plan: 'creator', interval: 'yearly',  rank: 2, credits: 5400 },
-  '35dcfa83-e7bb-43ec-9b86-bddd9669961e': { plan: 'brand',   interval: 'monthly', rank: 3, credits: 800 },
-  'c87185a0-fca7-435f-a53f-8f9ce7529592': { plan: 'brand',   interval: 'yearly',  rank: 3, credits: 12000 },
-  'a48221a0-85d9-4774-bc90-8bbdfe935090': { plan: 'agency',  interval: 'monthly', rank: 4, credits: 2400 },
-  '4e3606f8-8854-45f1-bb6b-e8f54856033c': { plan: 'agency',  interval: 'yearly',  rank: 4, credits: 35880 },
+  '4dee2c1d-ffe5-4083-9ca2-26050bf222d0': { plan: 'creator', interval: 'monthly', rank: 1, credits: 360 },
+  '0a9ab8da-46fb-4f92-8173-a83d927b75c9': { plan: 'creator', interval: 'yearly',  rank: 1, credits: 5400 },
+  '35dcfa83-e7bb-43ec-9b86-bddd9669961e': { plan: 'brand',   interval: 'monthly', rank: 2, credits: 800 },
+  'c87185a0-fca7-435f-a53f-8f9ce7529592': { plan: 'brand',   interval: 'yearly',  rank: 2, credits: 12000 },
+  'a48221a0-85d9-4774-bc90-8bbdfe935090': { plan: 'agency',  interval: 'monthly', rank: 3, credits: 2400 },
+  '4e3606f8-8854-45f1-bb6b-e8f54856033c': { plan: 'agency',  interval: 'yearly',  rank: 3, credits: 35880 },
 }
 
 const PLAN_MAP_SANDBOX: Record<string, PlanMeta> = {
-  '8f5f2f6f-3331-4acc-87fa-e02e0a78f294': { plan: 'starter', interval: 'monthly', rank: 1, credits: 200 },
-  '5e27af29-ad9e-4ae8-bdd6-6c49ce22d339': { plan: 'starter', interval: 'yearly',  rank: 1, credits: 3000 },
-  '73982c2a-dc6d-46e6-89b7-4be98b9bd35e': { plan: 'creator', interval: 'monthly', rank: 2, credits: 360 },
-  'a81f567a-bff9-4e52-b44d-b2f6cc77c994': { plan: 'creator', interval: 'yearly',  rank: 2, credits: 5400 },
-  '2b35c8fe-b218-41ba-8097-c9d4ee607397': { plan: 'brand',   interval: 'monthly', rank: 3, credits: 800 },
-  '7ebef992-837f-4688-9dac-c53ed5f86feb': { plan: 'brand',   interval: 'yearly',  rank: 3, credits: 12000 },
-  'dffcd63c-f6cd-4749-b7dc-95304d8d85fb': { plan: 'agency',  interval: 'monthly', rank: 4, credits: 2400 },
-  'ae3f86a7-58a8-4740-85e4-e72067a0a66b': { plan: 'agency',  interval: 'yearly',  rank: 4, credits: 35880 },
+  '73982c2a-dc6d-46e6-89b7-4be98b9bd35e': { plan: 'creator', interval: 'monthly', rank: 1, credits: 360 },
+  'a81f567a-bff9-4e52-b44d-b2f6cc77c994': { plan: 'creator', interval: 'yearly',  rank: 1, credits: 5400 },
+  '2b35c8fe-b218-41ba-8097-c9d4ee607397': { plan: 'brand',   interval: 'monthly', rank: 2, credits: 800 },
+  '7ebef992-837f-4688-9dac-c53ed5f86feb': { plan: 'brand',   interval: 'yearly',  rank: 2, credits: 12000 },
+  'dffcd63c-f6cd-4749-b7dc-95304d8d85fb': { plan: 'agency',  interval: 'monthly', rank: 3, credits: 2400 },
+  'ae3f86a7-58a8-4740-85e4-e72067a0a66b': { plan: 'agency',  interval: 'yearly',  rank: 3, credits: 35880 },
 }
 
 export const PLAN_MAP = IS_PRODUCTION ? PLAN_MAP_PRODUCTION : PLAN_MAP_SANDBOX
@@ -53,8 +49,6 @@ export const PACK_MAP = IS_PRODUCTION ? PACK_MAP_PRODUCTION : PACK_MAP_SANDBOX
 // ─── Plan prices (cents) — for proration calculation ─────
 
 const PLAN_PRICES_PRODUCTION: Record<string, number> = {
-  'adf8ccf5-f967-4067-b21f-80b4e5ab4c77': 2500,   // Starter Monthly $25
-  '290f7bab-e9ec-4cf4-98c1-84714b126fe9': 24000,  // Starter Yearly $240
   '4dee2c1d-ffe5-4083-9ca2-26050bf222d0': 4500,   // Creator Monthly $45
   '0a9ab8da-46fb-4f92-8173-a83d927b75c9': 43200,  // Creator Yearly $432
   '35dcfa83-e7bb-43ec-9b86-bddd9669961e': 10000,  // Brand Monthly $100
@@ -64,8 +58,6 @@ const PLAN_PRICES_PRODUCTION: Record<string, number> = {
 }
 
 const PLAN_PRICES_SANDBOX: Record<string, number> = {
-  '8f5f2f6f-3331-4acc-87fa-e02e0a78f294': 2500,
-  '5e27af29-ad9e-4ae8-bdd6-6c49ce22d339': 24000,
   '73982c2a-dc6d-46e6-89b7-4be98b9bd35e': 4500,
   'a81f567a-bff9-4e52-b44d-b2f6cc77c994': 43200,
   '2b35c8fe-b218-41ba-8097-c9d4ee607397': 10000,

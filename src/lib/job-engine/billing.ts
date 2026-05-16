@@ -13,7 +13,7 @@ export async function captureJobCredits(jobId: string): Promise<void> {
 
   const { data: job, error } = await supabase
     .from('jobs')
-    .select('id, credit_cost, model_id, tool, actual_duration_s, billing_status, billing_mode, workspace_id')
+    .select('id, credit_cost, model_id, tool, actual_duration_s, billing_status, billing_mode, workspace_id, is_first_video')
     .eq('id', jobId)
     .single();
 
@@ -22,8 +22,16 @@ export async function captureJobCredits(jobId: string): Promise<void> {
     return;
   }
 
-  // Trial jobs are already captured at creation — nothing to do
+  // Trial jobs are already captured at creation — flip first-video flag on success
   if (job.billing_mode === 'trial') {
+    if (job.is_first_video) {
+      await supabase
+        .from('trial_credits')
+        .update({ first_video_generated: true })
+        .eq('workspace_id', job.workspace_id)
+        .eq('first_video_generated', false);
+      console.log(`[billing] first video flag set for workspace=${job.workspace_id} job=${jobId}`);
+    }
     return;
   }
 

@@ -396,12 +396,11 @@ export function ProjectsView({ initialOpenId, onClear }: ProjectsViewProps) {
             <span style={{ fontSize: 13, fontWeight: 600 }}>Create a project</span>
           </button>
           {projects.map((p) => {
-            const cover = p.thumbs?.[0];
             const isRenaming = renamingCardId === p.project_id;
             return (
               <button key={p.project_id} className="project-card" type="button" onClick={() => { if (!isRenaming) setOpenId(p.project_id); }}>
-                <div className={'project-card__cover' + (cover ? '' : ' project-card__cover--empty')}>
-                  {cover ? <img src={cover} alt="" /> : <Icon name="folder" />}
+                <div className="project-card__cover project-card__cover--empty">
+                  <Icon name="folder" />
                 </div>
                 <div className="project-card__meta">
                   {isRenaming ? (
@@ -416,10 +415,10 @@ export function ProjectsView({ initialOpenId, onClear }: ProjectsViewProps) {
                     />
                   ) : (
                     <span className="project-card__name-row">
+                      <span className="project-card__name">{capitalize(p.project_name)}</span>
                       <span className="project-card__edit" role="button" tabIndex={0} onClick={e => startCardRename(p.project_id, p.project_name, e)}>
                         <Icon name="edit" />
                       </span>
-                      <span className="project-card__name">{capitalize(p.project_name)}</span>
                     </span>
                   )}
                   <span className="project-card__count">{p.count} asset{p.count !== 1 ? 's' : ''}</span>

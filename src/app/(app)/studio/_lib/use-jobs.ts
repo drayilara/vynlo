@@ -20,7 +20,12 @@ export function useSubmitJob() {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'Request failed' }));
-      console.error('[jobs] submit failed:', err);
+      if (res.status === 402) {
+        // Billing gate — expected, not an error
+        console.info('[jobs] blocked by billing gate:', err.error);
+      } else {
+        console.error('[jobs] submit failed:', err);
+      }
       throw new Error(err.error || 'Failed to submit job');
     }
     const result = await res.json() as { id: string; status: string };
@@ -143,6 +148,7 @@ export function useActiveJobs(opts?: {
           billing_status: 'none',
           actual_duration_s: null,
           dismissed: false,
+          is_first_video: false,
         } satisfies JobRow);
       }
       return next;

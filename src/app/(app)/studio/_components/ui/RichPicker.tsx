@@ -53,10 +53,10 @@ export function RichPicker({ value, onChange, options, autoOption }: RichPickerP
     triggerSub = `We pick the best model · ${autoOption.creditRange}`;
   } else if (selected) {
     triggerLabel = selected.name;
-    triggerSub = `${selected.provider} · ${selected.credits}`;
+    triggerSub = selected.provider;
   } else {
     triggerLabel = options[0]?.name ?? 'Select model';
-    triggerSub = options[0] ? `${options[0].provider} · ${options[0].credits}` : '';
+    triggerSub = options[0]?.provider ?? '';
   }
 
   return (
@@ -67,9 +67,11 @@ export function RichPicker({ value, onChange, options, autoOption }: RichPickerP
         onClick={handleToggle}
         data-open={open}
       >
-        <div className="rich-picker__trigger-icon">
-          <Icon name={isAuto ? 'auto_awesome' : 'model_training'} />
-        </div>
+        {isAuto && (
+          <div className="rich-picker__trigger-icon">
+            <Icon name="auto_awesome" />
+          </div>
+        )}
         <div className="rich-picker__trigger-meta">
           <span className="rich-picker__trigger-name">{triggerLabel}</span>
           <span className="rich-picker__trigger-sub">{triggerSub}</span>
@@ -117,9 +119,6 @@ export function RichPicker({ value, onChange, options, autoOption }: RichPickerP
               data-active={value === opt.id}
               onClick={() => { onChange(opt.id); setOpen(false); }}
             >
-              <div className="rich-picker__row-icon">
-                <Icon name="model_training" />
-              </div>
               <div className="rich-picker__row-meta">
                 <div className="rich-picker__row-top">
                   <span className="rich-picker__row-name">{opt.name}</span>
@@ -128,7 +127,7 @@ export function RichPicker({ value, onChange, options, autoOption }: RichPickerP
                   )}
                 </div>
                 <span className="rich-picker__row-sub">
-                  {opt.provider} · {opt.descriptor} · {opt.credits}
+                  {opt.provider}
                 </span>
               </div>
               {value === opt.id && <Icon name="check" className="rich-picker__check" />}

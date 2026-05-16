@@ -10,7 +10,6 @@ import type { PlanInterval, PlanName } from '@/lib/billing/types'
 import { FAQ_ITEMS } from '@/lib/billing/faq'
 
 const CTA_LABELS: Record<PlanName, string> = {
-  starter: 'Start creating',
   creator: 'Start creating',
   brand: 'Start with Brand',
   agency: 'Start with Agency',
@@ -116,7 +115,7 @@ export default function ComparePlansPage() {
                     </div>
                     <div className="activate__plan-feature" data-disabled={!feat.batchGeneration || undefined}>
                       <span className="material-symbols-outlined activate__plan-check">{feat.batchGeneration ? 'check' : 'close'}</span>
-                      <span>Batch generation {feat.batchGeneration && <span className="activate__plan-soon">coming soon</span>}</span>
+                      <span>Batch generation</span>
                     </div>
                     <div className="activate__plan-feature" data-disabled={!feat.priorityGeneration || undefined}>
                       <span className="material-symbols-outlined activate__plan-check">{feat.priorityGeneration ? 'check' : 'close'}</span>

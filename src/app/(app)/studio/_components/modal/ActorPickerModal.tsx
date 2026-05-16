@@ -18,6 +18,7 @@ export interface Actor {
   gender: 'female' | 'male';
   age_range: '18-25' | '25-35' | '35+';
   vertical: string;
+  featured?: boolean;
 }
 
 type View = 'library' | 'my-actors' | 'favorites';

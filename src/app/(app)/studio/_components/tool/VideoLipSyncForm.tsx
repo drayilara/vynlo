@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import type { LipSyncState, LipSyncModel, AudioConfig } from '@/app/(app)/studio/_lib/types';
 import { useAudioPlayer } from '@/app/(app)/studio/_lib/use-audio-player';
 import {
@@ -10,6 +10,8 @@ import {
   HEYGEN_RATIOS,
   HEYGEN_RESOLUTIONS,
 } from '@/app/(app)/studio/_lib/data';
+import { getCreditRate, formatCreditLabel } from '@/app/(app)/studio/_lib/credit-config';
+import { MODEL_RULES } from '@/app/(app)/studio/_lib/validation';
 import { useActors } from '@/app/(app)/studio/_lib/use-actors';
 import { FieldLabel } from '../ui/FieldLabel';
 import { UploadZone } from '../ui/UploadZone';
@@ -31,7 +33,7 @@ const MODEL_OPTIONS: Record<string, { ratios: { value: string }[]; resolutions: 
   heygen:         { ratios: HEYGEN_RATIOS,  resolutions: HEYGEN_RESOLUTIONS },
 };
 
-const MAX_CHARS = 20_000;
+const FALLBACK_MAX_CHARS = 20_000;
 
 const HEYGEN_AUDIO_OVERRIDES = {
   maxSizeBytes: 50 * 1024 * 1024,
@@ -42,6 +44,7 @@ const HEYGEN_AUDIO_OVERRIDES = {
 interface VideoLipSyncFormProps {
   state: LipSyncState;
   set: (patch: Partial<LipSyncState>) => void;
+  isFirstVideo?: boolean;
 }
 
 const MODE_ICONS: Record<string, string> = {
@@ -67,7 +70,16 @@ function downloadAudio(url: string, mode: string) {
   document.body.removeChild(a);
 }
 
-export function VideoLipSyncForm({ state, set }: VideoLipSyncFormProps) {
+export function VideoLipSyncForm({ state, set, isFirstVideo }: VideoLipSyncFormProps) {
+  // Override picker credit labels when first-video pricing applies
+  const lipSyncModelOptions = useMemo(() => {
+    if (!isFirstVideo) return MODELS_LIPSYNC;
+    return MODELS_LIPSYNC.map(o => {
+      const { mode, rate, surcharge } = getCreditRate(o.id, 'lipsync', { firstVideo: true });
+      return { ...o, credits: formatCreditLabel(mode, rate, surcharge) };
+    });
+  }, [isFirstVideo]);
+
   const [audioModalOpen, setAudioModalOpen] = useState(false);
   const [promptExpanded, setPromptExpanded] = useState(false);
   const [actorPickerOpen, setActorPickerOpen] = useState(false);
@@ -78,11 +90,12 @@ export function VideoLipSyncForm({ state, set }: VideoLipSyncFormProps) {
     set({ audioConfig: config });
   }, [set]);
 
+  const maxChars = MODEL_RULES[state.model || 'seedance2']?.prompt?.maxLength ?? FALLBACK_MAX_CHARS;
   const charCount = state.prompt.length;
-  const charHint = `${charCount.toLocaleString()} / ${MAX_CHARS.toLocaleString()}`;
-  const charColor = charCount / MAX_CHARS > 0.95
+  const charHint = `${charCount.toLocaleString()} / ${maxChars.toLocaleString()}`;
+  const charColor = charCount / maxChars > 0.95
     ? '#FF5555'
-    : charCount / MAX_CHARS > 0.8
+    : charCount / maxChars > 0.8
       ? '#FFB800'
       : undefined;
 
@@ -175,7 +188,7 @@ export function VideoLipSyncForm({ state, set }: VideoLipSyncFormProps) {
             className="textarea"
             value={state.prompt}
             onChange={e => set({ prompt: e.target.value })}
-            maxLength={MAX_CHARS}
+            maxLength={maxChars}
             placeholder="The camera slowly pushes in as she talks to the camera, smiling warmly, golden hour light..."
           />
           <button
@@ -193,7 +206,7 @@ export function VideoLipSyncForm({ state, set }: VideoLipSyncFormProps) {
         <PromptModal
           value={state.prompt}
           onChange={v => set({ prompt: v })}
-          maxChars={MAX_CHARS}
+          maxChars={maxChars}
           charCount={charCount}
           charHint={charHint}
           charColor={charColor}
@@ -220,7 +233,7 @@ export function VideoLipSyncForm({ state, set }: VideoLipSyncFormProps) {
             }
             set(patch);
           }}
-          options={MODELS_LIPSYNC}
+          options={lipSyncModelOptions}
         />
       </div>
 

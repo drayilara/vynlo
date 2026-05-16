@@ -61,6 +61,18 @@ export function RatioDropdown({ options, value, onChange, icon, grouped }: Ratio
   const context = RATIO_CONTEXT[value] ?? '';
   const box = ratioToBox(value);
 
+  // Split into groups when enabled and enough options exist
+  const useGrouping = grouped && options.length > 3;
+  const mostUsed = useGrouping
+    ? ['9:16', '1:1', '16:9']
+        .map(v => options.find(o => o.value === v))
+        .filter((o): o is { value: string; label: string } => o != null)
+    : [];
+  const others = useGrouping
+    ? options.filter(o => !MOST_USED_RATIOS.has(o.value))
+    : [];
+  const selectedInOthers = useGrouping && others.some(o => o.value === value);
+
   useEffect(() => {
     const h = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
@@ -73,6 +85,7 @@ export function RatioDropdown({ options, value, onChange, icon, grouped }: Ratio
     const willOpen = !open;
     setOpen(willOpen);
     if (!willOpen) setShowOthers(false);
+    else if (selectedInOthers) setShowOthers(true);
     if (willOpen && ref.current) {
       requestAnimationFrame(() => {
         const panel = ref.current?.querySelector('.ratio-dropdown__panel');
@@ -82,19 +95,6 @@ export function RatioDropdown({ options, value, onChange, icon, grouped }: Ratio
       });
     }
   };
-
-  // Split into groups when enabled and enough options exist
-  const useGrouping = grouped && options.length > 3;
-  const mostUsed = useGrouping
-    ? ['9:16', '1:1', '16:9']
-        .map(v => options.find(o => o.value === v))
-        .filter((o): o is { value: string; label: string } => o != null)
-    : [];
-  const others = useGrouping
-    ? options.filter(o => !MOST_USED_RATIOS.has(o.value))
-    : [];
-  // If selected value is in "Others", auto-expand so it's visible
-  const selectedInOthers = useGrouping && others.some(o => o.value === value);
 
   const renderItem = (opt: { value: string; label: string }) => {
     const optBox = ratioToBox(opt.value);
@@ -172,9 +172,9 @@ export function RatioDropdown({ options, value, onChange, icon, grouped }: Ratio
                     }}
                   >
                     <span>Others</span>
-                    <Icon name={showOthers || selectedInOthers ? 'expand_less' : 'expand_more'} />
+                    <Icon name={showOthers ? 'expand_less' : 'expand_more'} />
                   </button>
-                  {(showOthers || selectedInOthers) && others.map(renderItem)}
+                  {showOthers && others.map(renderItem)}
                 </>
               )}
             </>

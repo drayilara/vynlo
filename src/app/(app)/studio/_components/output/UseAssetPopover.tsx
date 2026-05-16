@@ -149,10 +149,8 @@ export function UseAssetPopover({ onClose, anchorRef, onSeeAll, onUseAssetIn }: 
                     type="button"
                     onClick={() => setOpenProjectId(p.project_id)}
                   >
-                    <div className="use-asset__project-thumbs">
-                      {(p.thumbs ?? []).slice(0, 3).map((t, i) => (
-                        <img key={i} src={t} alt="" />
-                      ))}
+                    <div className="use-asset__project-icon">
+                      <Icon name="folder" filled />
                     </div>
                     <div className="use-asset__project-meta">
                       <span className="use-asset__project-name">{capitalize(p.project_name)}</span>

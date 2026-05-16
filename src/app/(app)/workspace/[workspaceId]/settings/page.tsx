@@ -140,115 +140,88 @@ export default function SettingsPage() {
     <div className="settings">
       <div className="settings__title">Settings</div>
 
-      {/* ── General ── */}
-      <section className="settings__section">
-        <div className="settings__heading">General</div>
-        <div className="settings__rows">
-          <div className="settings__row">
-            <span>Name</span>
-            <span className="settings__row-value">{user?.user_metadata?.full_name || '—'}</span>
-          </div>
-          <div className="settings__row">
-            <span>Email</span>
-            <span className="settings__row-value">
-              {user?.email || '—'}
-              {user?.email && (
-                <button type="button" className="settings__icon-btn" onClick={handleCopyEmail} title="Copy email">
-                  <span className="material-symbols-outlined" style={{ fontSize: 15 }}>content_copy</span>
-                </button>
-              )}
-            </span>
-          </div>
-          <div className="settings__row">
-            <span>Workspace</span>
-            {wsNameEditing ? (
-              <span className="settings__edit-group">
-                <input
-                  ref={wsNameInputRef}
-                  type="text"
-                  className="settings__edit-input"
-                  value={wsNameDraft}
-                  onChange={(e) => setWsNameDraft(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') saveWsName(); if (e.key === 'Escape') cancelEditingWsName() }}
-                  disabled={wsNameSaving}
-                />
-                <button type="button" className="settings__icon-btn settings__icon-btn--save" onClick={saveWsName} disabled={wsNameSaving} title="Save">
-                  <span className="material-symbols-outlined" style={{ fontSize: 16 }}>check</span>
-                </button>
-                <button type="button" className="settings__icon-btn" onClick={cancelEditingWsName} disabled={wsNameSaving} title="Cancel">
-                  <span className="material-symbols-outlined" style={{ fontSize: 16 }}>close</span>
-                </button>
-              </span>
-            ) : (
-              <span className="settings__row-value">
-                {wsName || '—'}
-                <button type="button" className="settings__icon-btn" onClick={startEditingWsName} title="Edit workspace name">
-                  <span className="material-symbols-outlined" style={{ fontSize: 15 }}>edit</span>
-                </button>
-              </span>
+      {/* ── Account card ── */}
+      <section className="settings__card">
+        <div className="settings__identity">
+          <div className="settings__name">{user?.user_metadata?.full_name || '—'}</div>
+          <div className="settings__email">
+            {user?.email || '—'}
+            {user?.email && (
+              <button type="button" className="settings__icon-btn" onClick={handleCopyEmail} title="Copy email">
+                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>content_copy</span>
+              </button>
             )}
           </div>
         </div>
-        <div className="settings__actions">
+
+        <div className="settings__divider" />
+
+        <div className="settings__workspace">
+          {wsNameEditing ? (
+            <span className="settings__edit-group">
+              <input
+                ref={wsNameInputRef}
+                type="text"
+                className="settings__edit-input"
+                value={wsNameDraft}
+                onChange={(e) => setWsNameDraft(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') saveWsName(); if (e.key === 'Escape') cancelEditingWsName() }}
+                disabled={wsNameSaving}
+              />
+              <button type="button" className="settings__icon-btn settings__icon-btn--save" onClick={saveWsName} disabled={wsNameSaving} title="Save">
+                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>check</span>
+              </button>
+              <button type="button" className="settings__icon-btn" onClick={cancelEditingWsName} disabled={wsNameSaving} title="Cancel">
+                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>close</span>
+              </button>
+            </span>
+          ) : (
+            <div className="settings__ws-display">
+              <span className="settings__ws-name">{wsName || '—'}</span>
+              <button type="button" className="settings__icon-btn" onClick={startEditingWsName} title="Edit workspace name">
+                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>edit</span>
+              </button>
+            </div>
+          )}
+          <div className="settings__supporting">Workspace</div>
+        </div>
+
+        <div className="settings__card-footer">
           <button type="button" className="settings__btn settings__btn--danger" onClick={handleSignOut}>
             Sign out
           </button>
         </div>
       </section>
 
-      {/* ── Billing ── */}
-      <section className="settings__section">
-        <div className="settings__heading">Billing</div>
+      {/* ── Plan card ── */}
+      {billing?.type === 'past_due' && (
+        <div className="settings__banner settings__banner--warning">
+          <span className="material-symbols-outlined" style={{ fontSize: 18 }}>warning</span>
+          <span>Your payment method needs updating.</span>
+          <button type="button" className="settings__banner-cta" onClick={handlePortal} disabled={portalLoading}>
+            {portalLoading ? 'Opening…' : 'Update payment'}
+          </button>
+        </div>
+      )}
 
-        {billing?.type === 'past_due' && (
-          <div className="settings__banner settings__banner--warning">
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>warning</span>
-            <span>Your payment method needs updating.</span>
-            <button type="button" className="settings__banner-cta" onClick={handlePortal} disabled={portalLoading}>
-              {portalLoading ? 'Opening…' : 'Update payment'}
-            </button>
-          </div>
-        )}
-
-        {sub ? (
-          <>
-            <div className="settings__rows">
-              <div className="settings__row">
-                <span>Plan</span>
-                <span className="settings__row-value">
-                  {capitalize(sub.plan)}
-                  <span className={`settings__badge settings__badge--${billing!.type === 'active' ? 'green' : billing!.type === 'canceled' ? 'amber' : 'red'}`}>
-                    {billing!.type === 'active' ? 'Active' : billing!.type === 'canceled' ? 'Canceled' : 'Past due'}
-                  </span>
-                </span>
-              </div>
-              <div className="settings__row">
-                <span>Interval</span>
-                <span className="settings__row-value">{capitalize(sub.interval)}</span>
-              </div>
-              {price != null && (
-                <div className="settings__row">
-                  <span>Price</span>
-                  <span className="settings__row-value">${price}/{sub.interval === 'monthly' ? 'mo' : 'yr'}</span>
-                </div>
-              )}
-              <div className="settings__row">
-                <span>{billing!.type === 'canceled' ? 'Access until' : 'Renews on'}</span>
-                <span className="settings__row-value">{formatDate(sub.current_period_end)}</span>
-              </div>
-              <div className="settings__row">
-                <span>Credit balance</span>
-                <span className="settings__row-value">
-                  {balance.toLocaleString()} credits
-                  <button type="button" className="settings__buy-btn" onClick={() => setBuyCreditsOpen(true)}>
-                    <span className="material-symbols-outlined" style={{ fontSize: 15 }}>add_circle</span>
-                    Buy Credits
-                  </button>
-                </span>
-              </div>
+      {sub ? (
+        <>
+          <section className="settings__card">
+            <div className="settings__plan-header">
+              <div className="settings__plan-name">{capitalize(sub.plan)}</div>
+              <span className={`settings__badge settings__badge--${billing!.type === 'active' ? 'green' : billing!.type === 'canceled' ? 'amber' : 'red'}`}>
+                {billing!.type === 'active' ? 'Active' : billing!.type === 'canceled' ? 'Canceled' : 'Past due'}
+              </span>
+            </div>
+            <div className="settings__plan-detail">
+              {price != null && <>${price}/{sub.interval === 'monthly' ? 'mo' : 'yr'} · </>}
+              Billed {sub.interval}
+            </div>
+            <div className="settings__plan-detail">
+              {billing!.type === 'canceled' ? 'Access until' : 'Renews'} {formatDate(sub.current_period_end)}
             </div>
 
-            <div className="settings__actions">
+            <div className="settings__card-footer">
               <button type="button" className="settings__link" onClick={handlePortal} disabled={portalLoading}>
                 Change plan <span className="material-symbols-outlined" style={{ fontSize: 14 }}>open_in_new</span>
               </button>
@@ -265,17 +238,32 @@ export default function SettingsPage() {
                 </button>
               )}
             </div>
+          </section>
 
-            <div className="settings__links">
-              <button type="button" className="settings__link" onClick={handlePortal} disabled={portalLoading}>
-                Manage payment <span className="material-symbols-outlined" style={{ fontSize: 14 }}>open_in_new</span>
-              </button>
-              <button type="button" className="settings__link" onClick={handlePortal} disabled={portalLoading}>
-                View invoices <span className="material-symbols-outlined" style={{ fontSize: 14 }}>open_in_new</span>
+          {/* ── Credits card ── */}
+          <section className="settings__card settings__card--credits">
+            <div className="settings__credits-value">{balance.toLocaleString()}</div>
+            <div className="settings__supporting">credits remaining</div>
+            <div className="settings__card-footer">
+              <button type="button" className="settings__buy-btn" onClick={() => setBuyCreditsOpen(true)}>
+                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>add_circle</span>
+                Buy credits
               </button>
             </div>
-          </>
-        ) : (
+          </section>
+
+          {/* ── Payment links ── */}
+          <div className="settings__links">
+            <button type="button" className="settings__link" onClick={handlePortal} disabled={portalLoading}>
+              Manage payment method <span className="material-symbols-outlined" style={{ fontSize: 14 }}>arrow_forward</span>
+            </button>
+            <button type="button" className="settings__link" onClick={handlePortal} disabled={portalLoading}>
+              View invoices <span className="material-symbols-outlined" style={{ fontSize: 14 }}>arrow_forward</span>
+            </button>
+          </div>
+        </>
+      ) : (
+        <section className="settings__card">
           <div className="settings__empty">
             <p>No active subscription.</p>
             {billing?.type === 'trial_locked' && billing.trial.credits > 0 && (
@@ -287,8 +275,8 @@ export default function SettingsPage() {
               Choose a plan
             </Link>
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       <Modal open={cancelModalOpen} onOpenChange={setCancelModalOpen} width={420}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '8px 0' }}>
