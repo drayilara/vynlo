@@ -24,7 +24,7 @@ export function ConfirmDeleteModal({ asset, count, onConfirm, onCancel }: { asse
           }
         </div>
       )}
-      <div className="vc-modal__icon" style={{ color: '#ff8787' }}>
+      <div className="vc-modal__icon" style={{ color: 'var(--error-300)' }}>
         <Icon name="warning" filled />
       </div>
       <ModalTitle className="vc-modal__title">{title}</ModalTitle>

@@ -148,7 +148,7 @@ export default function SettingsPage() {
             {user?.email || '—'}
             {user?.email && (
               <button type="button" className="settings__icon-btn" onClick={handleCopyEmail} title="Copy email">
-                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>content_copy</span>
+                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>content_copy</span>
               </button>
             )}
           </div>
@@ -179,7 +179,7 @@ export default function SettingsPage() {
             <div className="settings__ws-display">
               <span className="settings__ws-name">{wsName || '—'}</span>
               <button type="button" className="settings__icon-btn" onClick={startEditingWsName} title="Edit workspace name">
-                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>edit</span>
+                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>edit</span>
               </button>
             </div>
           )}
@@ -246,7 +246,7 @@ export default function SettingsPage() {
             <div className="settings__supporting">credits remaining</div>
             <div className="settings__card-footer">
               <button type="button" className="settings__buy-btn" onClick={() => setBuyCreditsOpen(true)}>
-                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>add_circle</span>
+                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>add_circle</span>
                 Buy credits
               </button>
             </div>
@@ -280,9 +280,9 @@ export default function SettingsPage() {
 
       <Modal open={cancelModalOpen} onOpenChange={setCancelModalOpen} width={420}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '8px 0' }}>
-          <span className="material-symbols-outlined" style={{ fontSize: 40, color: '#f59e0b' }}>warning</span>
+          <span className="material-symbols-outlined" style={{ fontSize: 36, color: 'var(--warning-500)' }}>warning</span>
           <ModalTitle className="vc-modal__title" style={{ textAlign: 'center' }}>Cancel subscription?</ModalTitle>
-          <div style={{ fontSize: 13, color: 'var(--muted)', textAlign: 'center', lineHeight: 1.6 }}>
+          <div style={{ fontSize: 14, color: 'var(--muted)', textAlign: 'center', lineHeight: 1.6 }}>
             Your access and credits will remain active until the end of your current billing period
             {sub ? ` on ${formatDate(sub.current_period_end)}` : ''}. After that, you won't be able to generate new content.
           </div>

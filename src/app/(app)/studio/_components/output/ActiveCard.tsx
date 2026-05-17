@@ -52,7 +52,7 @@ export function ActiveCard({ media, state, onSave, onRedo, onOpen }: ActiveCardP
           {isGen ? (
             <span className="pill"><span className="dot" /> Generating</span>
           ) : (
-            <span className="pill" style={{ background: 'rgba(0,255,133,0.04)' }}>Just now</span>
+            <span className="pill" style={{ background: 'rgba(var(--primary-500-rgb), 0.04)' }}>Just now</span>
           )}
           {r && <><span>{r.model}</span><span>&middot;</span><span>{r.ratio}</span></>}
         </div>

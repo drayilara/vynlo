@@ -16,7 +16,7 @@ export function DraftQualityMismatchModal({
 }: DraftQualityMismatchModalProps) {
   return (
     <Modal open={open} onOpenChange={onOpenChange} width={440}>
-      <div className="vc-modal__icon" style={{ color: '#FFB800' }}>
+      <div className="vc-modal__icon" style={{ color: 'var(--warning-400)' }}>
         <Icon name="warning" filled />
       </div>
       <ModalTitle className="vc-modal__title">

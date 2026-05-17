@@ -87,7 +87,7 @@ function SortableRow({ actor, selected, onToggle, onEdit, onToggleActive, onTogg
       <td style={tdStyle}>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={() => onEdit(actor)} style={iconBtnStyle}>Edit</button>
-          <button onClick={() => onDelete(actor)} style={{ ...iconBtnStyle, color: '#ef4444' }}>Delete</button>
+          <button onClick={() => onDelete(actor)} style={{ ...iconBtnStyle, color: 'var(--error-500)' }}>Delete</button>
         </div>
       </td>
     </tr>
@@ -250,8 +250,8 @@ export default function AdminActorsPage() {
               <button
                 onClick={bulkDelete}
                 style={{
-                  padding: '10px 20px', borderRadius: 'var(--radius-md)', border: '1px solid #ef4444',
-                  background: 'transparent', color: '#ef4444',
+                  padding: '10px 20px', borderRadius: 'var(--radius-md)', border: '1px solid var(--error-500)',
+                  background: 'transparent', color: 'var(--error-500)',
                   fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 600, cursor: 'pointer',
                 }}
               >
@@ -314,7 +314,7 @@ export default function AdminActorsPage() {
       </div>
 
       {modalOpen && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200 }} onClick={() => setModalOpen(false)}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(var(--neutral-950-rgb), 0.70)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200 }} onClick={() => setModalOpen(false)}>
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-lg)', padding: 32, width: 400, maxWidth: '90vw' }} onClick={e => e.stopPropagation()}>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700, margin: '0 0 20px' }}>
               {editing ? 'Edit actor' : 'Add actor'}

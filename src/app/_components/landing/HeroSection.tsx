@@ -22,10 +22,7 @@ export default function HeroSection() {
           Get started
           <span className="material-symbols-outlined text-[18px] transition-transform duration-200 ease-out group-hover:translate-x-0.5">arrow_forward</span>
         </Link>
-        <button className="inline-flex items-center gap-2.5 bg-transparent text-[var(--fg)] border border-[var(--border-strong)] px-[22px] py-[17px] rounded-xl font-body text-[15px] font-medium">
-          <span className="material-symbols-outlined text-[18px] text-[var(--fg-variant)]">play_circle</span>
-          Watch a 60s demo
-        </button>
+{/* Watch demo button — hidden until video is ready */}
       </div>
     </section>
   );

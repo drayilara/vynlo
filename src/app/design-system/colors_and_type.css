@@ -11,46 +11,122 @@
    TOKENS
    ============================================================ */
 :root {
-  /* ---------- Green CTA — THE ONLY GREEN ELEMENT ---------- */
-  --accent:              #00FF6A;   /* Generate button ONLY */
-  --accent-hover:        #00E85F;
-  --on-accent:           #080808;   /* Black text on green button */
+  /* ============================================================
+     COLOR SCALE (Refactoring UI)
+     Each group has a numbered shade scale: 50 (lightest) → 950 (darkest).
+     Base shade ≈ 500. All semantic aliases below reference these.
+     ============================================================ */
 
-  /* ---------- Surfaces (elevation stack, darkest → lightest) ---------- */
-  --bg:                  #080808;   /* Page / outermost background */
-  --surface:             #111111;   /* Sidebar, panels */
-  --surface-low:         #1A1A1A;   /* Cards, panes, input backgrounds */
-  --surface-high:        #222222;   /* Elevated: tooltips, popovers */
-  --surface-highest:     #2C2C2C;   /* Peak: active states, selections */
-  --dim:                 #444444;   /* Dimmed / disabled */
+  /* ---------- Neutrals (13 shades) ---------- */
+  --neutral-950:  #080808;
+  --neutral-900:  #111111;
+  --neutral-850:  #1A1A1A;
+  --neutral-800:  #222222;
+  --neutral-750:  #2C2C2C;
+  --neutral-700:  #333333;
+  --neutral-600:  #3A3A3A;
+  --neutral-500:  #505050;
+  --neutral-400:  #606060;
+  --neutral-300:  #737373;
+  --neutral-200:  #888888;
+  --neutral-100:  #A0A0A0;
+  --neutral-75:   #C8C8C8;
+  --neutral-50:   #F2F2F2;
 
-  /* ---------- Text ---------- */
-  --fg:                  #F2F2F2;   /* Headings, active labels */
-  --fg-variant:          #A0A0A0;   /* Body / subtitle */
-  --muted:               #888888;   /* Secondary / metadata */
-  --muted-2:             #737373;   /* Placeholders */
-  --muted-3:             #606060;   /* Disabled text, timestamps */
-  --muted-4:             #A0A0A0;   /* Uppercase labels */
+  /* ---------- Primary / Green (11 shades) ---------- */
+  --primary-950:  #022b12;
+  --primary-900:  #064e23;
+  --primary-800:  #0a7535;
+  --primary-700:  #0ea348;
+  --primary-600:  #00d45a;
+  --primary-500:  #00FF6A;
+  --primary-400:  #00E85F;
+  --primary-300:  #4ADE80;
+  --primary-200:  #86EFAC;
+  --primary-100:  #BBF7D0;
+  --primary-50:   #E6FFF0;
 
-  /* ---------- Borders ---------- */
-  --border:              #1E1E1E;   /* Dividers, panel separators */
-  --border-default:      #2A2A2A;   /* Input borders, card borders */
-  --border-strong:       #3A3A3A;   /* Focused inputs, hover borders */
-  --border-emphasis:     #505050;   /* Active/selected states (non-green) */
+  /* ---------- Error / Red (7 shades) ---------- */
+  --error-900:  #7F1D1D;
+  --error-700:  #B91C1C;
+  --error-500:  #EF4444;
+  --error-400:  #F87171;
+  --error-300:  #FCA5A5;
+  --error-100:  #FEE2E2;
+  --error-50:   #FEF2F2;
+
+  /* ---------- Warning / Amber (7 shades) ---------- */
+  --warning-900:  #78350F;
+  --warning-700:  #B45309;
+  --warning-500:  #F59E0B;
+  --warning-400:  #FBBF24;
+  --warning-300:  #FCD34D;
+  --warning-100:  #FEF3C7;
+  --warning-50:   #FFFBEB;
+
+  /* ---------- Favorite / Gold ---------- */
+  --favorite-500: #F5B800;
+
+  /* ---------- RGB channels (for rgba() alpha compositing) ---------- */
+  --primary-500-rgb: 0, 255, 106;
+  --primary-300-rgb: 74, 222, 128;
+  --error-500-rgb:   239, 68, 68;
+  --warning-500-rgb: 245, 158, 11;
+  --favorite-500-rgb: 245, 184, 0;
+  --neutral-950-rgb: 8, 8, 8;
+  --neutral-900-rgb: 17, 17, 17;
+  --neutral-50-rgb:  242, 242, 242;
+
+  /* ============================================================
+     SEMANTIC ALIASES
+     Human-readable names that point to the scale above.
+     ============================================================ */
+
+  /* --- Green CTA — THE ONLY GREEN ELEMENT --- */
+  --accent:              var(--primary-500);
+  --accent-hover:        var(--primary-400);
+  --on-accent:           var(--neutral-950);
+
+  /* --- Surfaces (elevation stack, darkest → lightest) --- */
+  --bg:                  var(--neutral-950);
+  --surface:             var(--neutral-900);
+  --surface-low:         var(--neutral-850);
+  --surface-high:        var(--neutral-800);
+  --surface-highest:     var(--neutral-750);
+  --dim:                 var(--neutral-500);
+
+  /* --- Text --- */
+  --fg:                  var(--neutral-50);
+  --fg-variant:          var(--neutral-100);
+  --muted:               var(--neutral-200);
+  --muted-2:             var(--neutral-300);
+  --muted-3:             var(--neutral-400);
+  --muted-4:             var(--neutral-100);
+
+  /* --- Borders --- */
+  --border:              var(--neutral-850);
+  --border-default:      var(--neutral-750);
+  --border-strong:       var(--neutral-600);
+  --border-emphasis:     var(--neutral-500);
   --border-faint:        rgba(255, 255, 255, 0.05);
 
-  /* ---------- Interactive (grey-based) ---------- */
-  --interactive-hover:   #2C2C2C;   /* Hover bg for buttons, nav items */
-  --interactive-active:  #333333;   /* Active/pressed bg */
-  --interactive-selected:#222222;   /* Selected item bg */
+  /* --- Interactive (grey-based) --- */
+  --interactive-hover:   var(--neutral-750);
+  --interactive-active:  var(--neutral-700);
+  --interactive-selected:var(--neutral-800);
 
-  /* ---------- Semantic ---------- */
-  --error:               #FF4444;
-  --error-dim:           rgba(255, 68, 68, 0.12);
-  --warning:             #FF9500;
-  --warning-dim:         rgba(255, 149, 0, 0.12);
-  --success:             #4ADE80;   /* Muted green for success states */
-  --success-dim:         rgba(74, 222, 128, 0.12);
+  /* --- Semantic --- */
+  --error:               var(--error-500);
+  --error-dim:           rgba(var(--error-500-rgb), 0.12);
+  --warning:             var(--warning-500);
+  --warning-dim:         rgba(var(--warning-500-rgb), 0.12);
+  --success:             var(--primary-300);
+  --success-dim:         rgba(var(--primary-300-rgb), 0.12);
+
+  /* --- Favorite --- */
+  --fav:                 var(--favorite-500);
+  --fav-10:              rgba(var(--favorite-500-rgb), 0.10);
+  --fav-20:              rgba(var(--favorite-500-rgb), 0.22);
 
   /* ---------- Fonts ---------- */
   --font-display: var(--font-space-grotesk), "Helvetica Neue", Arial, sans-serif;
