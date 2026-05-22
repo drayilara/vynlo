@@ -96,7 +96,7 @@ export async function persistResults(job: {
           if (coverError) {
             console.error(`[persist] cover upload failed for job ${job.id} result ${i}:`, coverError);
           } else {
-            coverPath = `${SUPABASE_URL}/storage/v1/object/results/${coverStoragePath}`;
+            coverPath = `${SUPABASE_URL}/storage/v1/object/public/results/${coverStoragePath}`;
           }
         }
         // Extract video duration from the buffer we already have (no re-download)
