@@ -15,7 +15,7 @@ import type { Asset } from '@/app/(app)/studio/_lib/types';
 
 /* ── Create Project Modal ── */
 
-function CreateProjectModal({ onConfirm, onCancel }: { onConfirm: (name: string) => void; onCancel: () => void }) {
+export function CreateProjectModal({ onConfirm, onCancel }: { onConfirm: (name: string) => void; onCancel: () => void }) {
   const [name, setName] = React.useState('');
   const handleSubmit = () => { const t = name.trim(); if (t) onConfirm(t); };
 

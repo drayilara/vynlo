@@ -2127,6 +2127,76 @@ body[data-resizing="true"] .output { pointer-events: none; }
   background: var(--surface-low);
   border: 1px solid var(--border);
 }
+/* Scope dropdown trigger */
+.output__scope-trigger {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-display);
+  font-weight: 700; font-size: 16px;
+  color: var(--muted);
+  padding: 4px 8px;
+  align-self: center;
+  background: transparent;
+  border: none; border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 120ms, background 120ms;
+}
+.output__scope-trigger .material-symbols-outlined { font-size: 20px; color: var(--muted-2); }
+.output__scope-trigger:hover,
+.output__scope-trigger[data-active="true"] {
+  color: var(--fg);
+  background: var(--surface-high);
+}
+.output__scope-trigger:hover .material-symbols-outlined,
+.output__scope-trigger[data-active="true"] .material-symbols-outlined { color: var(--fg); }
+.output__scope-label {
+  max-width: 160px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Uploads toggle — body font, lighter weight, same hover/active as scope trigger */
+.output__uploads-btn {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-body);
+  font-weight: 500; font-size: 13px;
+  color: var(--muted);
+  padding: 4px 8px;
+  align-self: center;
+  background: transparent;
+  border: none; border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 120ms, background 120ms;
+}
+.output__uploads-btn .material-symbols-outlined { font-size: 18px; color: var(--muted-2); }
+.output__uploads-btn:hover,
+.output__uploads-btn[data-active="true"] {
+  color: var(--fg);
+  background: var(--surface-high);
+}
+.output__uploads-btn:hover .material-symbols-outlined,
+.output__uploads-btn[data-active="true"] .material-symbols-outlined { color: var(--fg); }
+
+/* Scope dropdown — portaled to document.body to escape overflow containment */
+.output__scope-backdrop {
+  position: fixed; inset: 0;
+  z-index: 199;
+}
+.output__scope-dropdown {
+  min-width: 200px;
+  max-height: 300px;
+  overflow-y: auto;
+  z-index: 200;
+}
+.output__scope-dropdown .popover__item {
+  justify-content: flex-start;
+}
+.output__scope-dropdown .popover__item[data-selected="true"] {
+  background: var(--surface-high);
+  color: var(--fg);
+}
+.output__scope-dropdown .popover__item[data-selected="true"] .material-symbols-outlined:last-child {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--fg);
+}
 .output__search {
   display: flex; align-items: center; gap: 8px;
   background: var(--surface-low);
@@ -2483,11 +2553,12 @@ body[data-resizing="true"] .output { pointer-events: none; }
 .popover__item-name { font-size: 13px; font-weight: 600; }
 .popover__item-sub { font-size: 11px; color: var(--muted); }
 .popover__item--create {
-  color: var(--fg);
+  color: var(--muted);
+  font-weight: 400;
   border-top: 1px solid var(--border);
   margin-top: 4px; padding-top: 12px;
 }
-.popover__item--create .material-symbols-outlined { color: var(--fg); }
+.popover__item--create .material-symbols-outlined { color: var(--muted-3); }
 
 /* History grid */
 .history {
@@ -6378,6 +6449,11 @@ body[data-dragging-asset] .upload[data-drop-state="reject"] .upload__t {
 }
 .asset-browser__head {
   display: flex; flex-direction: column; gap: 8px;
+}
+.asset-browser__head--minimal {
+  flex-direction: row; align-items: baseline; gap: 12px;
+  padding-bottom: 16px; border-bottom: 1px solid var(--border);
+  margin-bottom: 8px;
 }
 .asset-browser__back {
   display: inline-flex; align-items: center; gap: 8px;

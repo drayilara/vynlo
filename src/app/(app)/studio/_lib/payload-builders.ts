@@ -26,6 +26,15 @@ export function getVendorModelId(modelId: string): string {
   return VENDOR_MODEL_ID[modelId] || modelId;
 }
 
+/** Reverse lookup: vendor model ID → internal model ID. */
+const VENDOR_TO_INTERNAL: Record<string, string> = Object.fromEntries(
+  Object.entries(VENDOR_MODEL_ID).map(([k, v]) => [v, k]),
+);
+
+export function getInternalModelId(vendorModelId: string): string {
+  return VENDOR_TO_INTERNAL[vendorModelId] || vendorModelId;
+}
+
 /** Reverse lookup: vendor model ID → human-readable display name. */
 const VENDOR_TO_DISPLAY: Record<string, string> = (() => {
   const map: Record<string, string> = {};

@@ -1,4 +1,4 @@
-import type { Filters, Asset, UploadItem, ProjectItem } from './types';
+import type { Filters, Asset } from './types';
 import { MODELS_IMAGE, MODELS_VIDEO, MODELS_LIPSYNC } from './data';
 
 export const DATE_PRESETS = [
@@ -58,59 +58,24 @@ export const getDateSummary = (f: Filters): string => {
 export const isActive = (f: Filters | null): boolean =>
   !!f && (f.dateId !== 'all' || f.typeId !== 'all' || f.modelId !== 'all');
 
-// ---- pseudo-date helpers --------------------------------------------------
-export const daysAgoFromHistoryDay = (dayLabel: string, i: number): number => {
-  if (dayLabel === 'Today') return 0;
-  if (dayLabel === 'Yesterday') return 1;
-  if (dayLabel === 'This week') return 3 + (i % 4);
-  if (dayLabel === 'Earlier') return 10 + (i % 40);
-  return 0;
-};
-
-export const daysAgoFromUploadWhen = (when: string): number => {
-  if (/^(\d+)h ago$/i.test(when)) return 0;
-  if (/yesterday/i.test(when)) return 1;
-  if (/3 days/i.test(when)) return 3;
-  if (/last week/i.test(when)) return 7;
-  return 0;
-};
-
-export const passDate = (daysAgo: number, dateId: string, customFrom?: string, customTo?: string): boolean => {
-  if (dateId === 'all') return true;
-  if (dateId === 'today') return daysAgo === 0;
-  if (dateId === '7d') return daysAgo <= 7;
-  if (dateId === '30d') return daysAgo <= 30;
-  if (dateId === 'custom' && customFrom && customTo) {
-    const now = Date.now();
-    const fromMs = new Date(customFrom + 'T00:00:00').getTime();
-    const toMs = new Date(customTo + 'T23:59:59').getTime();
-    const itemMs = now - daysAgo * 86400000;
-    return itemMs >= fromMs && itemMs <= toMs;
+// ---- Date check (direct timestamp comparison) ----------------------------
+const passDate = (isoDate: string | undefined, f: Filters): boolean => {
+  if (f.dateId === 'all' || !isoDate) return true;
+  const t = new Date(isoDate).getTime();
+  const now = Date.now();
+  if (f.dateId === 'today') return new Date(isoDate).toDateString() === new Date().toDateString();
+  if (f.dateId === '7d') return now - t <= 7 * 86_400_000;
+  if (f.dateId === '30d') return now - t <= 30 * 86_400_000;
+  if (f.dateId === 'custom' && f.customDateFrom && f.customDateTo) {
+    return t >= new Date(f.customDateFrom + 'T00:00:00').getTime()
+        && t <= new Date(f.customDateTo + 'T23:59:59').getTime();
   }
   return true;
 };
 
-// ---- Filter predicates (used by views) ------------------------------------
-export const matchesHistoryItem = (
-  it: Asset,
-  dayLabel: string,
-  i: number,
-  filters: Filters,
-): boolean => {
-  if (filters.typeId !== 'all' && it.kind !== filters.typeId) return false;
-  if (!passDate(daysAgoFromHistoryDay(dayLabel, i), filters.dateId, filters.customDateFrom, filters.customDateTo)) return false;
-  if (filters.modelId !== 'all' && it.model !== filters.modelId) return false;
-  return true;
-};
-
-export const matchesUpload = (u: UploadItem, filters: Filters): boolean => {
-  if (filters.typeId === 'video') return false;
-  if (!passDate(daysAgoFromUploadWhen(u.when), filters.dateId, filters.customDateFrom, filters.customDateTo)) return false;
-  return true;
-};
-
-export const matchesProject = (p: ProjectItem, filters: Filters): boolean => {
-  if (filters.typeId !== 'all') return false;
-  if (filters.dateId !== 'all') return false;
-  return true;
+// Universal filter — works on any Asset with createdAt
+export const matchesAsset = (a: Asset, filters: Filters): boolean => {
+  if (filters.typeId !== 'all' && a.kind !== filters.typeId) return false;
+  if (filters.modelId !== 'all' && a.model && a.model !== filters.modelId) return false;
+  return passDate(a.createdAt, filters);
 };

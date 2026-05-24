@@ -9,7 +9,7 @@ import { Empty } from '@/app/(app)/studio/_components/output/Empty';
 import { HistoryItem, ConfirmDeleteModal } from '@/app/(app)/studio/_components/output/HistoryItem';
 import { SelectionBar } from '@/app/(app)/studio/_components/output/SelectionBar';
 import { downloadAsset } from '@/app/(app)/studio/_lib/asset-utils';
-import { isActive, matchesHistoryItem } from '@/app/(app)/studio/_lib/filter-utils';
+import { isActive, matchesAsset } from '@/app/(app)/studio/_lib/filter-utils';
 import type { JobRow } from '@/lib/job-engine/types';
 import type { Asset, Filters, HistoryGroup } from '@/app/(app)/studio/_lib/types';
 
@@ -138,7 +138,7 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
     if (!active) return groups;
     return groups.map(g => ({
       ...g,
-      items: g.items.filter((it, i) => matchesHistoryItem(it, g.day, i, filters)),
+      items: g.items.filter((it) => matchesAsset(it, filters)),
     })).filter(g => g.items.length > 0);
   }, [groups, filters, active]);
   const totalFiltered = filteredGroups.reduce((s, g) => s + g.items.length, 0);

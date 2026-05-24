@@ -1,16 +1,19 @@
 'use client';
 
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '@/app/(app)/studio/_components/ui/Icon';
 import { HistoryView } from '@/app/(app)/studio/_components/output/HistoryView';
-import { UseAssetPopover } from '@/app/(app)/studio/_components/output/UseAssetPopover';
 import { AssetBrowser } from '@/app/(app)/studio/_components/output/AssetBrowser';
+import { CreateProjectModal } from '@/app/(app)/studio/_components/output/ProjectsView';
 import { FilterPopover } from '@/app/(app)/studio/_components/filter/FilterPopover';
 import { AppliedFilters } from '@/app/(app)/studio/_components/filter/AppliedFilters';
 import { AssetModal } from '@/app/(app)/studio/_components/modal/AssetModal';
 import { isActive, DEFAULT_FILTERS } from '@/app/(app)/studio/_lib/filter-utils';
 import { useProjects } from '@/app/(app)/studio/_lib/use-projects';
 import { useToast } from '@/lib/toast';
+import capitalize from 'lodash.capitalize';
+import { getInternalModelId } from '@/app/(app)/studio/_lib/payload-builders';
 import type { JobRow } from '@/lib/job-engine/types';
 import type { Asset, Filters } from '@/app/(app)/studio/_lib/types';
 
@@ -35,27 +38,34 @@ interface OutputProps {
 
 export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, history, hasMore, historyLoading, onLoadMore, onNavigate, useAssetIn, onDeleteAsset, onSaveAsActor, onSaveAsSystemActor, isAdmin, showResultsRef }: OutputProps) {
   const [openItem, setOpenItem] = React.useState<Asset | null>(null);
-  const [useAssetOpen, setUseAssetOpen] = React.useState(false);
   const [browser, setBrowser] = React.useState<string | { projectId: string } | null>(null);
+  const [scopeOpen, setScopeOpen] = React.useState(false);
+  const [createModalOpen, setCreateModalOpen] = React.useState(false);
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [filters, setFilters] = React.useState<Filters>(DEFAULT_FILTERS);
-  const useAssetBtnRef = React.useRef<HTMLButtonElement>(null);
+  const scopeBtnRef = React.useRef<HTMLButtonElement>(null);
   const filterBtnRef = React.useRef<HTMLButtonElement>(null);
+  const lastScopeRef = React.useRef<string | { projectId: string } | null>(null);
+  const [scopePos, setScopePos] = React.useState<{ top: number; left: number } | null>(null);
   const { showToast } = useToast();
   const { projects, loading: projectsLoading, createProject, addToProject } = useProjects();
 
-  // Expose showResults so parent can switch to results pane (e.g. after generate)
-  React.useEffect(() => {
-    if (showResultsRef) {
-      showResultsRef.current = () => setBrowser(null);
-    }
-  }, [showResultsRef]);
+  // Track last non-uploads browser value so toggling Uploads off returns to the right scope
+  if (browser !== 'uploads') lastScopeRef.current = browser;
 
-  // Wrap useAssetIn to close browser/popover after piping
+  // Derive scope label from current browser state
+  const currentScope = browser === 'uploads' ? lastScopeRef.current : browser;
+  const scopeLabel = currentScope && typeof currentScope === 'object'
+    ? capitalize(projects.find(p => p.project_id === currentScope.projectId)?.project_name || 'Project')
+    : 'All results';
+
+  // Expose showResults so parent can switch to results pane (e.g. after generate)
+  if (showResultsRef) showResultsRef.current = () => setBrowser(null);
+
+  // Wrap useAssetIn to close browser after piping
   const handleUseAssetIn = React.useCallback((asset: Asset, toolId: string) => {
     useAssetIn?.(asset, toolId);
     setBrowser(null);
-    setUseAssetOpen(false);
   }, [useAssetIn]);
 
   // Build history items from DB, excluding jobs currently shown as active cards
@@ -72,7 +82,7 @@ export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, 
         src: j.result_urls[0],
         coverSrc: j.cover_urls?.[0] || undefined,
         kind: (j.result_type as 'image' | 'video') || 'image',
-        model: j.model_id,
+        model: getInternalModelId(j.model_id),
         prompt: j.prompt,
         creditCost: j.credit_cost ?? undefined,
         duration: j.actual_duration_s ?? undefined,
@@ -120,36 +130,83 @@ export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, 
       <header className="output__header">
         <div className="output__left">
           <button
+            ref={scopeBtnRef}
             type="button"
-            className={'output__title' + (browser ? ' output__title--clickable' : '')}
-            onClick={() => { if (browser) setBrowser(null); }}
-            disabled={!browser}
-            title={browser ? 'Back to results' : undefined}
+            className="output__scope-trigger"
+            onClick={() => {
+              if (browser === 'uploads') {
+                setBrowser(lastScopeRef.current ?? null);
+                return;
+              }
+              if (scopeOpen) {
+                setScopeOpen(false);
+                setScopePos(null);
+              } else {
+                const r = scopeBtnRef.current!.getBoundingClientRect();
+                setScopePos({ top: r.bottom + 4, left: r.left });
+                setScopeOpen(true);
+              }
+            }}
+            data-active={scopeOpen}
           >
             <Icon name="history" />
-            <span>Results</span>
+            <span className="output__scope-label">{scopeLabel}</span>
+            <Icon name={scopeOpen ? 'expand_less' : 'expand_more'} />
           </button>
+          {scopeOpen && scopePos && createPortal(
+            <>
+              <div className="output__scope-backdrop" onClick={() => { setScopeOpen(false); setScopePos(null); }} />
+              <div className="output__scope-dropdown popover" style={{ position: 'fixed', top: scopePos.top, left: scopePos.left, zIndex: 200 }}>
+                <button
+                  className="popover__item"
+                  type="button"
+                  data-selected={!currentScope}
+                  onClick={() => { setBrowser(null); setScopeOpen(false); setScopePos(null); }}
+                >
+                  <Icon name="history" />
+                  <span>All results</span>
+                  {!currentScope && <Icon name="check" />}
+                </button>
+                {projects.length > 0 && <div className="popover__label">Projects</div>}
+                {projects.map(p => {
+                  const isActive = typeof currentScope === 'object' && currentScope?.projectId === p.project_id;
+                  return (
+                    <button
+                      key={p.project_id}
+                      className="popover__item"
+                      type="button"
+                      data-selected={isActive}
+                      onClick={() => { setBrowser({ projectId: p.project_id }); setScopeOpen(false); setScopePos(null); }}
+                    >
+                      <Icon name="folder" />
+                      <span>{capitalize(p.project_name)}</span>
+                      {isActive && <Icon name="check" />}
+                    </button>
+                  );
+                })}
+                <button
+                  className="popover__item popover__item--create"
+                  type="button"
+                  onClick={() => { setScopeOpen(false); setScopePos(null); setCreateModalOpen(true); }}
+                >
+                  <Icon name="add" />
+                  <span>Create project</span>
+                </button>
+              </div>
+            </>,
+            document.body,
+          )}
         </div>
         <div className="output__header-right">
           <button
-            ref={useAssetBtnRef}
-            className="output__use-asset"
+            className="output__uploads-btn"
             type="button"
-            onClick={() => setUseAssetOpen(v => !v)}
-            data-active={useAssetOpen}
-            data-tip="Use an upload or project asset"
+            onClick={() => setBrowser('uploads')}
+            data-active={browser === 'uploads'}
           >
-            <Icon name="photo_library" />
-            <span>Uploads &amp; Projects</span>
+            <Icon name="upload" />
+            <span>Uploads</span>
           </button>
-          {useAssetOpen && (
-            <UseAssetPopover
-              onClose={() => setUseAssetOpen(false)}
-              anchorRef={useAssetBtnRef}
-              onUseAssetIn={handleUseAssetIn}
-              onSeeAll={(m) => setBrowser(m === 'uploads' || m === 'projects' ? m : m)}
-            />
-          )}
           <button
             ref={filterBtnRef}
             className="output__iconbtn"
@@ -176,8 +233,8 @@ export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, 
         {browser ? (
           <AssetBrowser
             mode={browser}
-            onClose={() => setBrowser(null)}
             onUseAssetIn={handleUseAssetIn}
+            onDeleteAsset={onDeleteAsset}
             filters={filters}
             onOpen={(a) => {
               if (a && (a as unknown as { _navProject?: string })._navProject) {
@@ -209,6 +266,22 @@ export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, 
           onUseAssetIn={handleUseAssetIn}
           onDeleteAsset={onDeleteAsset}
           onSaveAsActor={onSaveAsActor}
+        />
+      )}
+
+      {createModalOpen && (
+        <CreateProjectModal
+          onCancel={() => setCreateModalOpen(false)}
+          onConfirm={async (name) => {
+            setCreateModalOpen(false);
+            try {
+              const result = await createProject(name, []);
+              setBrowser({ projectId: result.project_id });
+              showToast(`Created "${result.name}"`, 'success');
+            } catch {
+              showToast('Failed to create project', 'error');
+            }
+          }}
         />
       )}
     </section>
