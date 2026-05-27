@@ -2,6 +2,7 @@
 
 import useSWR, { mutate as globalMutate } from 'swr'
 import type { BillingState } from './types'
+import { devFlags } from '@/lib/dev-flags'
 import { getWorkspaceId } from '@/app/(app)/studio/_lib/workspace'
 
 const fetcher = async (url: string) => {
@@ -27,7 +28,7 @@ export function useBillingState(
   workspaceId: string | null,
   swrConfig?: { refreshInterval?: number },
 ) {
-  const FORCE_TRIAL = false;
+  const FORCE_TRIAL = devFlags.forceTrial;
 
   const { data, mutate, isLoading, error } = useSWR<BillingStateData>(
     workspaceId ? billingStateKey(workspaceId) : null,

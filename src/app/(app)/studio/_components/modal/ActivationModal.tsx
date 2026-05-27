@@ -494,6 +494,7 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
 
       <div className="activation__header">
         {renderDots()}
+        <h2 className="activation__heading">4 steps to your first creative</h2>
       </div>
 
       <div className="activation__body">

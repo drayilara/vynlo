@@ -3,6 +3,7 @@
 import useSWR from 'swr';
 import { createClient } from '@/lib/supabase/client';
 import { getWorkspaceId } from './workspace';
+import { devFlags } from '@/lib/dev-flags';
 
 async function fetchHasAssets(): Promise<boolean> {
   const workspaceId = await getWorkspaceId();
@@ -19,7 +20,7 @@ async function fetchHasAssets(): Promise<boolean> {
 }
 
 export function useHasAssets() {
-  const FORCE_NO_ASSETS = false;
+  const FORCE_NO_ASSETS = devFlags.forceNoAssets;
 
   const { data: hasAssets, isLoading } = useSWR('has-assets', fetchHasAssets, {
     revalidateOnFocus: false,
