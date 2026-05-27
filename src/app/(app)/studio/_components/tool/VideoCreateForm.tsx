@@ -9,6 +9,7 @@ import {
 import { getCreditRate, formatCreditLabel } from '@/app/(app)/studio/_lib/credit-config';
 import { getModelCaps, clampToModel } from '@/app/(app)/studio/_lib/video-utils';
 import { MODEL_RULES } from '@/app/(app)/studio/_lib/validation';
+import { toast } from 'sonner';
 import { FieldLabel } from '../ui/FieldLabel';
 import { RichPicker } from '../ui/RichPicker';
 import { RatioDropdown } from '../ui/ControlRenderer';
@@ -40,7 +41,12 @@ export function VideoCreateForm({ state, set, isFirstVideo }: VideoCreateFormPro
   // Clamp values when model changes — runs as effect, not during render
   useEffect(() => {
     const patch = clampToModel(state);
-    if (patch) set(patch);
+    if (patch) {
+      set(patch);
+      if (patch.imageMode === 'refs') {
+        toast.info('This model only supports reference images — switched from first & last frame');
+      }
+    }
   }, [state.model]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const maxChars = MODEL_RULES[state.model || 'seedance2']?.prompt?.maxLength;
@@ -57,7 +63,7 @@ export function VideoCreateForm({ state, set, isFirstVideo }: VideoCreateFormPro
   const qualityOptions = VIDEO_QUALITY
     .filter(q => !caps.qualityDisabled.includes(q.id))
     .filter(q => !state.draftMode || !caps.draftQualityDisabled.includes(q.id))
-    .map(q => ({ value: q.id, label: q.label! }));
+    .map(q => ({ value: q.id, label: caps.qualityLabels?.[q.id] ?? q.label! }));
 
   return (
     <>

@@ -83,6 +83,7 @@ export function VideoLipSyncForm({ state, set, isFirstVideo }: VideoLipSyncFormP
   const [audioModalOpen, setAudioModalOpen] = useState(false);
   const [promptExpanded, setPromptExpanded] = useState(false);
   const [actorPickerOpen, setActorPickerOpen] = useState(false);
+  const [actorCoverUrl, setActorCoverUrl] = useState<string | null>(null);
   const { systemActors, userActors, favoriteIds, toggleFavorite, uploadActor, deleteActor, renameActor } = useActors();
   const audioPlayer = useAudioPlayer(state.audioConfig?.audioUrl ?? null, state.audioConfig?.duration);
 
@@ -105,10 +106,10 @@ export function VideoLipSyncForm({ state, set, isFirstVideo }: VideoLipSyncFormP
       <div className="field">
         <FieldLabel required>Avatar</FieldLabel>
         <UploadZone
-          image={state.actor}
-          onClear={() => set({ actor: null })}
+          image={actorCoverUrl || state.actor}
+          onClear={() => { set({ actor: null }); setActorCoverUrl(null); }}
           slotId="ugc.actor"
-          onAsset={(a) => set({ actor: a.src })}
+          onAsset={(a) => { set({ actor: a.src }); setActorCoverUrl(null); }}
           label="Upload an avatar"
           contain
           onBrowseActors={() => setActorPickerOpen(true)}
@@ -320,7 +321,7 @@ export function VideoLipSyncForm({ state, set, isFirstVideo }: VideoLipSyncFormP
         onUploadActor={uploadActor}
         onDeleteActor={deleteActor}
         onRenameActor={renameActor}
-        onSelect={(actor) => set({ actor: actor.image_url })}
+        onSelect={(actor) => { set({ actor: actor.image_url }); setActorCoverUrl(actor.cover_url || null); }}
       />
     </>
   );

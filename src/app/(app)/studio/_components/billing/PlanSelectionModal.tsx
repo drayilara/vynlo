@@ -17,15 +17,15 @@ interface PlanSelectionModalProps {
 }
 
 const RESUME_LABELS: Record<PlanName, string> = {
-  creator: 'Resume Creator',
-  brand: 'Resume Brand',
-  agency: 'Resume Agency',
+  starter: 'Resume Starter',
+  growth: 'Resume Growth',
+  scale: 'Resume Scale',
 }
 
 const START_LABELS: Record<PlanName, string> = {
-  creator: 'Start with Creator',
-  brand: 'Start with Brand',
-  agency: 'Start with Agency',
+  starter: 'Start with Starter',
+  growth: 'Start with Growth',
+  scale: 'Start with Scale',
 }
 
 export function PlanSelectionModal({ open, onOpenChange, context, lockedCredits, workspaceId }: PlanSelectionModalProps) {
@@ -84,7 +84,7 @@ export function PlanSelectionModal({ open, onOpenChange, context, lockedCredits,
         <div className="plan-grid">
           {PLANS.map(plan => {
             const tier = plan[interval]
-            const isFeatured = plan.name === 'brand'
+            const isFeatured = plan.name === 'growth'
 
             const feat = PLAN_FEATURES[plan.name]
             const mult = interval === 'yearly' ? 12 : 1

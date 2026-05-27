@@ -21,8 +21,6 @@ interface VideoImageUploaderProps {
   onChange: (patch: { images?: UploadedImage[]; imageMode?: ImageMode }) => void;
 }
 
-const MAX_REFS = 9;
-
 export function VideoImageUploader({ images, imageMode, model, onChange }: VideoImageUploaderProps) {
   const [actorPickerOpen, setActorPickerOpen] = useState(false);
   const actorTargetSlotRef = useRef<number>(0);
@@ -35,7 +33,7 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
 
   const caps = getModelCaps(model);
   const filled = images.filter(i => !!i.url);
-  const showModeToggle = caps.multiRef;
+  const showModeToggle = caps.multiRef && caps.framesSupported !== false;
   const { formats, maxSizeMB } = caps.imageConstraints;
   const uploadSub = <>{formats} up to {maxSizeMB}MB &middot; <span className="upload__link">browse</span> or drag from your assets</>;
 
@@ -71,7 +69,7 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
   };
 
   const addRef = (url: string, name?: string, coverUrl?: string) => {
-    if (filled.length >= MAX_REFS) return;
+    if (filled.length >= caps.maxImages) return;
     const nextSlot = images.length;
     onChange({ images: [...images, { url, slot: nextSlot, name, coverUrl }] });
   };
@@ -80,7 +78,7 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
 
   const frame1 = images.find(i => i.slot === 0);
   const frame2 = images.find(i => i.slot === 1);
-  const atCap = filled.length >= MAX_REFS;
+  const atCap = filled.length >= caps.maxImages;
 
   return (
     <div className="vid-uploader">
@@ -97,7 +95,7 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
         </div>
       )}
 
-      {imageMode === 'frames' ? (
+      {imageMode === 'frames' && caps.framesSupported !== false ? (
         <>
           <div className="vid-uploader__frames">
             <UploadZone
@@ -133,6 +131,7 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
           images={images}
           filled={filled}
           atCap={atCap}
+          maxImages={caps.maxImages}
           onAdd={addRef}
           onClear={clearSlot}
           formats={formats}
@@ -153,8 +152,8 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
         onRenameActor={renameActor}
         onSelect={(actor) => {
           const slot = actorTargetSlotRef.current;
-          if (slot === -1) addRef(actor.image_url, actor.name ?? undefined);
-          else setSlot(slot, actor.image_url, actor.name ?? undefined);
+          if (slot === -1) addRef(actor.image_url, actor.name ?? undefined, actor.cover_url ?? undefined);
+          else setSlot(slot, actor.image_url, actor.name ?? undefined, actor.cover_url ?? undefined);
         }}
       />
     </div>
@@ -164,11 +163,12 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
 /* ── Refs Mode ── */
 
 function RefsMode({
-  images, filled, atCap, onAdd, onClear, formats, maxSizeMB, onBrowseActors,
+  images, filled, atCap, maxImages, onAdd, onClear, formats, maxSizeMB, onBrowseActors,
 }: {
   images: UploadedImage[];
   filled: UploadedImage[];
   atCap: boolean;
+  maxImages: number;
   onAdd: (url: string, name?: string, coverUrl?: string) => void;
   onClear: (slot: number) => void;
   formats: string;
@@ -219,13 +219,13 @@ function RefsMode({
       {!atCap ? (
         <UploadZone
           label="Drop reference images"
-          sub={<>{formats} up to {maxSizeMB}MB &middot; <span className="upload__link">browse</span> or drag from your assets &middot; {filled.length} / {MAX_REFS} images</>}
+          sub={<>{formats} up to {maxSizeMB}MB &middot; <span className="upload__link">browse</span> or drag from your assets &middot; {filled.length} / {maxImages} images</>}
           slotId="video-create.ref"
           onAsset={(a) => onAdd(a.src, a.name || a.id, a.coverSrc)}
           onBrowseActors={onBrowseActors}
         />
       ) : (
-        <div className="vid-uploader__cap">You've added the maximum of 9 images</div>
+        <div className="vid-uploader__cap">You&apos;ve added the maximum of {maxImages} images</div>
       )}
     </>
   );

@@ -27,13 +27,14 @@ type View = 'library' | 'my-actors' | 'favorites';
 interface PreviewTarget {
   id: string;
   image_url: string;
+  cover_url?: string | null;
   name: string | null;
 }
 
 interface ActorPickerModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSelect: (actor: { id: string; image_url: string; name: string | null }) => void;
+  onSelect: (actor: { id: string; image_url: string; cover_url?: string | null; name: string | null }) => void;
   actors: Actor[];
   userActors?: UserActor[];
   favoriteIds?: Set<string>;
@@ -131,7 +132,7 @@ export function ActorPickerModal({
     });
   }, [actors, gender, niche, age]);
 
-  const handleSelect = useCallback((actor: { id: string; image_url: string; name: string | null }) => {
+  const handleSelect = useCallback((actor: { id: string; image_url: string; cover_url?: string | null; name: string | null }) => {
     onSelect(actor);
     onOpenChange(false);
   }, [onSelect, onOpenChange]);
@@ -248,9 +249,9 @@ export function ActorPickerModal({
                   </button>
                   {userActors.map(ua => (
                     <div key={ua.id} className="actor-picker__card">
-                      <div className="actor-picker__card-img" onClick={() => handleSelect({ id: ua.id, image_url: ua.image_url, name: ua.name })}>
+                      <div className="actor-picker__card-img" onClick={() => handleSelect({ id: ua.id, image_url: ua.image_url, cover_url: ua.cover_url, name: ua.name })}>
                         <img src={ua.cover_url || ua.image_url} alt={ua.name || 'Actor'} loading="lazy" />
-                        <button type="button" className="actor-picker__card-expand" onClick={(e) => { e.stopPropagation(); setPreview({ id: ua.id, image_url: ua.image_url, name: ua.name }); }} title="Preview">
+                        <button type="button" className="actor-picker__card-expand" onClick={(e) => { e.stopPropagation(); setPreview({ id: ua.id, image_url: ua.image_url, cover_url: ua.cover_url, name: ua.name }); }} title="Preview">
                           <Icon name="open_in_full" />
                         </button>
                       </div>

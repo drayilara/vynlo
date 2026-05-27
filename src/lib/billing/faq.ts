@@ -33,7 +33,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'How does the team work — can multiple people use one account?',
-    a: 'Yes. Brand plan includes 2 seats, Agency plan includes up to 10 seats. Team members can generate, review, and download content from the same workspace. Useful for agencies managing multiple client accounts or brands with a small in-house team.',
+    a: 'Yes. Growth plan includes 2 seats, Scale plan includes up to 10 seats. Team members can generate, review, and download content from the same workspace. Useful for brands managing multiple products or markets, or teams with a small in-house squad.',
   },
   {
     q: 'How do credits work?',

@@ -54,17 +54,19 @@ export const MODELS_IMAGE: ModelOption[] = [
 ];
 
 export const MODELS_VIDEO: ModelOption[] = [
-  { id: 'seedance2',  name: 'Seedance 2.0',  sub: 'ByteDance \u00B7 Multi-reference' },
-  { id: 'kling3',     name: 'Kling 3.0',     sub: 'Kuaishou \u00B7 Multi-shot' },
-  { id: 'veo3',       name: 'Veo 3.1',       sub: 'Google \u00B7 High fidelity + audio' },
+  { id: 'seedance2',    name: 'Seedance 2.0',  sub: 'ByteDance \u00B7 Multi-reference' },
+  { id: 'gemini-omni',  name: 'Gemini Omni',   sub: 'Google \u00B7 Multimodal' },
+  { id: 'kling3',       name: 'Kling 3.0',     sub: 'Kuaishou \u00B7 Multi-shot' },
+  { id: 'veo3',         name: 'Veo 3.1',       sub: 'Google \u00B7 High fidelity + audio' },
 ];
 
 /* ── Video Create: Rich model picker data ── */
 
 export const VIDEO_MODEL_OPTIONS: RichPickerOption[] = [
-  { id: 'seedance2', name: 'Seedance 2.0',  provider: 'ByteDance', descriptor: 'Multi-reference',      credits: creditLabel('seedance2', 'video'), badge: 'Recommended' },
-  { id: 'veo3',      name: 'Veo 3.1',      provider: 'Google',    descriptor: 'High fidelity + audio', credits: creditLabel('veo3', 'video') },
-  { id: 'kling3',    name: 'Kling 3.0',     provider: 'Kuaishou', descriptor: 'Multi-shot',            credits: creditLabel('kling3', 'video') },
+  { id: 'seedance2',    name: 'Seedance 2.0',  provider: 'ByteDance', descriptor: 'Multi-reference',      credits: creditLabel('seedance2', 'video'), badge: 'Recommended' },
+  { id: 'gemini-omni',  name: 'Gemini Omni',   provider: 'Google',    descriptor: 'Multimodal',           credits: creditLabel('gemini-omni', 'video'), badge: 'New' },
+  { id: 'veo3',         name: 'Veo 3.1',       provider: 'Google',    descriptor: 'High fidelity + audio', credits: creditLabel('veo3', 'video') },
+  { id: 'kling3',       name: 'Kling 3.0',     provider: 'Kuaishou',  descriptor: 'Multi-shot',            credits: creditLabel('kling3', 'video') },
 ];
 
 /* Quality / resolution options */

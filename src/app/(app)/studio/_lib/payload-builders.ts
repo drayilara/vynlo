@@ -19,6 +19,7 @@ const VENDOR_MODEL_ID: Record<string, string> = {
   'omnihuman1.5': 'bytedance/omni-human-1.5',
   'kling3': 'kling-3.0/video',
   'veo3': 'veo3',
+  'gemini-omni': 'gemini-omni-video',
   'heygen': 'heygen',
 };
 
@@ -48,6 +49,7 @@ const VENDOR_TO_DISPLAY: Record<string, string> = (() => {
     'omnihuman1.5': 'OmniHuman 1.5',
     'kling3': 'Kling 3.0',
     'veo3': 'Veo 3.1',
+    'gemini-omni': 'Gemini Omni',
     'heygen': 'Vynlo 1.0',
   };
   for (const [internalId, vendorId] of Object.entries(VENDOR_MODEL_ID)) {
@@ -71,6 +73,7 @@ export const MODEL_VENDOR: Record<string, 'kie' | 'replicate' | 'heygen'> = {
   'omnihuman1.5': 'replicate',
   'kling3': 'kie',
   'veo3': 'kie',
+  'gemini-omni': 'kie',
   'heygen': 'heygen',
 };
 
@@ -142,6 +145,20 @@ export async function buildVideoCreatePayload(modelId: string, form: VideoCreate
   const imageUrls = await Promise.all(
     validImages.map(img => uploadMedia(img.url, img.name || 'frame.png', 'image')),
   );
+
+  if (modelId === 'gemini-omni') {
+    const resMap: Record<string, string> = { cinema: '4k', hd: '1080p', standard: '720p' };
+    return {
+      model: 'gemini-omni-video',
+      input: {
+        prompt: form.prompt,
+        image_urls: imageUrls.length ? imageUrls : undefined,
+        duration: String(form.duration),
+        aspect_ratio: form.aspectRatio,
+        resolution: resMap[form.quality] || '720p',
+      },
+    };
+  }
 
   if (modelId === 'seedance2') {
     // Draft mode uses a separate, faster model

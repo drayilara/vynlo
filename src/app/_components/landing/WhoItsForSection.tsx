@@ -1,39 +1,20 @@
-"use client";
 /* eslint-disable @next/next/no-img-element */
-
-import { useState } from "react";
 import Link from "next/link";
 
-const PERSONAS = [
-  {
-    id: "ecomm",
-    label: "Ecomm brands",
-    pain: "Your best ad stopped working on Friday. By Monday you need five new angles ready to test.",
-    solution: "Vynlo gives you a creative pipeline that moves as fast as your ad account.",
-    cta: "I run an ecomm brand",
-  },
-  {
-    id: "sellers",
-    label: "TikTok sellers",
-    pain: "Content is your entire business. One great video sells out your inventory.",
-    solution: "Vynlo lets you generate dozens of native-feeling videos without a camera, a crew, or a creator on retainer.",
-    cta: "I sell on TikTok Shop",
-  },
-  {
-    id: "affiliates",
-    label: "TikTok affiliates",
-    pain: "You can\u2019t send samples to creators because you are the creator. So you\u2019re filming everything yourself \u2014 and you\u2019re hitting a ceiling.",
-    solution: "Vynlo lets you multiply yourself, unlimited products, and no camera required.",
-    cta: "I\u2019m an affiliate",
-  },
-  {
-    id: "agencies",
-    label: "Agencies",
-    pain: "Your margin lives in the gap between what you charge and what it costs to produce.",
-    solution: "Vynlo widens that gap \u2014 more creative output, same team size, no compromise on quality.",
-    cta: "I run an agency",
-  },
-];
+const PERSONA = {
+  id: "ecomm",
+  label: "Ecom brands",
+  pain: "Your best ad stopped working on Friday. By Monday you need five new angles ready to test.",
+  solution: "Vynlo gives you a creative pipeline that moves as fast as your ad account.",
+  cta: "I run an ecom brand",
+};
+
+/* Hidden personas — kept for future use
+const HIDDEN_PERSONAS = [
+  { id: "sellers", label: "TikTok sellers", ... },
+  { id: "affiliates", label: "TikTok affiliates", ... },
+  { id: "agencies", label: "Agencies", ... },
+]; */
 
 /* ---- Mini visuals per persona ---- */
 
@@ -262,74 +243,41 @@ function AgenciesVisual() {
   );
 }
 
-const VISUALS: Record<string, React.FC> = {
-  ecomm: EcommVisual,
-  sellers: SellersVisual,
-  affiliates: AffiliatesVisual,
-  agencies: AgenciesVisual,
-};
 
 export default function WhoItsForSection() {
-  const [active, setActive] = useState("ecomm");
-  const persona = PERSONAS.find((p) => p.id === active)!;
-  const Visual = VISUALS[active];
-
   return (
     <section id="who-its-for" className="lp-section-vpad pt-[120px] pb-[140px] border-t border-[var(--border)]">
       <div className="lp-section-pad max-w-[1100px] mx-auto px-6 md:px-14 pb-14 text-center">
         <span className="font-body text-xs font-bold tracking-[0.14em] text-[var(--accent)] uppercase">Who it&apos;s for</span>
         <h2 className="lp-h2 font-display font-bold text-[40px] md:text-[64px] leading-none tracking-[-0.03em] mt-3.5 text-[var(--fg)]">
-          We get it. We see you.
+          We are built for Ecom
         </h2>
       </div>
 
-      {/* Segmented control */}
-      <div className="lp-segmented-wrap max-w-[1280px] mx-auto mb-7 px-6 md:px-14 flex justify-center">
-        <div role="tablist" className="lp-segmented inline-flex bg-[var(--surface)] border border-[var(--border-default)] rounded-full p-1 gap-0.5">
-          {PERSONAS.map((p) => (
-            <button
-              key={p.id}
-              role="tab"
-              aria-selected={p.id === active}
-              onClick={() => setActive(p.id)}
-              className="border-none rounded-full px-5 py-2.5 font-body text-sm cursor-pointer"
-              style={{
-                background: p.id === active ? "var(--surface-highest)" : "transparent",
-                color: p.id === active ? "var(--fg)" : "var(--fg-variant)",
-                fontWeight: p.id === active ? 600 : 500,
-                transition: "background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out)",
-              }}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Persona block */}
+      {/* Persona block — Ecom brands only */}
       <div className="lp-section-pad max-w-[1280px] mx-auto px-6 md:px-14">
         <div className="lp-persona-card bg-[var(--surface)] border border-[var(--border-default)] rounded-[28px] p-2 grid grid-cols-1 md:grid-cols-[1.15fr_1fr] gap-2 min-h-[480px]">
           {/* Copy */}
           <div className="lp-persona-copy px-6 py-8 md:px-[44px] md:pt-[44px] md:pb-[36px] flex flex-col gap-7">
             <p className="lp-persona-pain m-0 font-display italic font-medium text-[22px] md:text-[28px] leading-[1.35] tracking-[-0.02em] text-[var(--muted-4)]">
-              {persona.pain}
+              {PERSONA.pain}
             </p>
             <p className="lp-persona-solution m-0 font-display font-bold text-[26px] md:text-[32px] leading-[1.2] tracking-[-0.025em] text-[var(--fg)]">
-              {persona.solution}
+              {PERSONA.solution}
             </p>
             <div className="mt-auto flex flex-col sm:flex-row items-start sm:items-center gap-3.5">
               <Link
                 href="/signup"
                 className="group inline-flex items-center gap-2.5 bg-[var(--accent)] text-[var(--on-accent)] px-[22px] py-3.5 rounded-xl font-body text-sm font-bold no-underline transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97]"
               >
-                {persona.cta}
+                {PERSONA.cta}
                 <span className="material-symbols-outlined text-[18px] transition-transform duration-200 ease-out group-hover:translate-x-0.5">arrow_forward</span>
               </Link>
             </div>
           </div>
           {/* Visual */}
           <div className="lp-persona-visual relative rounded-[22px] bg-[var(--bg)] border border-[var(--border)] overflow-hidden min-h-[460px]">
-            <Visual />
+            <EcommVisual />
           </div>
         </div>
       </div>

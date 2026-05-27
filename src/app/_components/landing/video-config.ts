@@ -4,7 +4,7 @@ export const SHOWCASE_VIDEOS = {
   row1: [
     { slug: "vynlo-roller", label: "Roller Ad" },
     { slug: "eyeliner", label: "Eyeliner" },
-    { slug: "fibroid", label: "Fibroid" },
+    { slug: "omni-landing", label: "Omni" },
     { slug: "podcast-perfume-ad", label: "Podcast Perfume Ad" },
     { slug: "fashion-treadmill", label: "Fashion Treadmill" },
   ],

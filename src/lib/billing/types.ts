@@ -47,7 +47,7 @@ export interface BillingEvent {
 
 // ─── Plan types ──────────────────────────────────────────
 
-export type PlanName = 'creator' | 'brand' | 'agency'
+export type PlanName = 'starter' | 'growth' | 'scale'
 export type PlanInterval = 'monthly' | 'yearly'
 export type SubscriptionStatus = 'incomplete' | 'active' | 'canceled' | 'past_due' | 'revoked' | 'archived'
 

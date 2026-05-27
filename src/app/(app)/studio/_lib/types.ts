@@ -208,7 +208,7 @@ export interface RemixState {
 
 
 export type VideoInputMode = 'TEXT_ONLY' | 'SINGLE_FRAME' | 'FIRST_LAST' | 'MULTI_REF';
-export type VideoModel = 'veo3' | 'kling3' | 'seedance2';
+export type VideoModel = 'veo3' | 'kling3' | 'seedance2' | 'gemini-omni';
 export type VideoQuality = 'standard' | 'hd' | 'cinema';
 
 export interface UploadedImage {

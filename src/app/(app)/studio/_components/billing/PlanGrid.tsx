@@ -3,7 +3,7 @@
 import { PLANS } from '@/lib/billing/plans'
 import type { PlanInterval, PlanName } from '@/lib/billing/types'
 
-const PLAN_RANK: Record<PlanName, number> = { creator: 0, brand: 1, agency: 2 }
+const PLAN_RANK: Record<PlanName, number> = { starter: 0, growth: 1, scale: 2 }
 
 interface PlanGridProps {
   interval: PlanInterval

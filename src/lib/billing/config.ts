@@ -5,21 +5,21 @@ const IS_PRODUCTION = process.env.NODE_ENV === 'production'
 // ─── Subscription products ───────────────────────────────
 
 const PLAN_MAP_PRODUCTION: Record<string, PlanMeta> = {
-  '4dee2c1d-ffe5-4083-9ca2-26050bf222d0': { plan: 'creator', interval: 'monthly', rank: 1, credits: 360 },
-  '0a9ab8da-46fb-4f92-8173-a83d927b75c9': { plan: 'creator', interval: 'yearly',  rank: 1, credits: 5400 },
-  '35dcfa83-e7bb-43ec-9b86-bddd9669961e': { plan: 'brand',   interval: 'monthly', rank: 2, credits: 800 },
-  'c87185a0-fca7-435f-a53f-8f9ce7529592': { plan: 'brand',   interval: 'yearly',  rank: 2, credits: 12000 },
-  'a48221a0-85d9-4774-bc90-8bbdfe935090': { plan: 'agency',  interval: 'monthly', rank: 3, credits: 2400 },
-  '4e3606f8-8854-45f1-bb6b-e8f54856033c': { plan: 'agency',  interval: 'yearly',  rank: 3, credits: 35880 },
+  '4dee2c1d-ffe5-4083-9ca2-26050bf222d0': { plan: 'starter', interval: 'monthly', rank: 1, credits: 360 },
+  '0a9ab8da-46fb-4f92-8173-a83d927b75c9': { plan: 'starter', interval: 'yearly',  rank: 1, credits: 5400 },
+  '35dcfa83-e7bb-43ec-9b86-bddd9669961e': { plan: 'growth',  interval: 'monthly', rank: 2, credits: 800 },
+  'c87185a0-fca7-435f-a53f-8f9ce7529592': { plan: 'growth',  interval: 'yearly',  rank: 2, credits: 12000 },
+  'a48221a0-85d9-4774-bc90-8bbdfe935090': { plan: 'scale',   interval: 'monthly', rank: 3, credits: 2400 },
+  '4e3606f8-8854-45f1-bb6b-e8f54856033c': { plan: 'scale',   interval: 'yearly',  rank: 3, credits: 35880 },
 }
 
 const PLAN_MAP_SANDBOX: Record<string, PlanMeta> = {
-  '73982c2a-dc6d-46e6-89b7-4be98b9bd35e': { plan: 'creator', interval: 'monthly', rank: 1, credits: 360 },
-  'a81f567a-bff9-4e52-b44d-b2f6cc77c994': { plan: 'creator', interval: 'yearly',  rank: 1, credits: 5400 },
-  '2b35c8fe-b218-41ba-8097-c9d4ee607397': { plan: 'brand',   interval: 'monthly', rank: 2, credits: 800 },
-  '7ebef992-837f-4688-9dac-c53ed5f86feb': { plan: 'brand',   interval: 'yearly',  rank: 2, credits: 12000 },
-  'dffcd63c-f6cd-4749-b7dc-95304d8d85fb': { plan: 'agency',  interval: 'monthly', rank: 3, credits: 2400 },
-  'ae3f86a7-58a8-4740-85e4-e72067a0a66b': { plan: 'agency',  interval: 'yearly',  rank: 3, credits: 35880 },
+  '73982c2a-dc6d-46e6-89b7-4be98b9bd35e': { plan: 'starter', interval: 'monthly', rank: 1, credits: 360 },
+  'a81f567a-bff9-4e52-b44d-b2f6cc77c994': { plan: 'starter', interval: 'yearly',  rank: 1, credits: 5400 },
+  '2b35c8fe-b218-41ba-8097-c9d4ee607397': { plan: 'growth',  interval: 'monthly', rank: 2, credits: 800 },
+  '7ebef992-837f-4688-9dac-c53ed5f86feb': { plan: 'growth',  interval: 'yearly',  rank: 2, credits: 12000 },
+  'dffcd63c-f6cd-4749-b7dc-95304d8d85fb': { plan: 'scale',   interval: 'monthly', rank: 3, credits: 2400 },
+  'ae3f86a7-58a8-4740-85e4-e72067a0a66b': { plan: 'scale',   interval: 'yearly',  rank: 3, credits: 35880 },
 }
 
 export const PLAN_MAP = IS_PRODUCTION ? PLAN_MAP_PRODUCTION : PLAN_MAP_SANDBOX
@@ -49,12 +49,12 @@ export const PACK_MAP = IS_PRODUCTION ? PACK_MAP_PRODUCTION : PACK_MAP_SANDBOX
 // ─── Plan prices (cents) — for proration calculation ─────
 
 const PLAN_PRICES_PRODUCTION: Record<string, number> = {
-  '4dee2c1d-ffe5-4083-9ca2-26050bf222d0': 4500,   // Creator Monthly $45
-  '0a9ab8da-46fb-4f92-8173-a83d927b75c9': 43200,  // Creator Yearly $432
-  '35dcfa83-e7bb-43ec-9b86-bddd9669961e': 10000,  // Brand Monthly $100
-  'c87185a0-fca7-435f-a53f-8f9ce7529592': 96000,  // Brand Yearly $960
-  'a48221a0-85d9-4774-bc90-8bbdfe935090': 29900,  // Agency Monthly $299
-  '4e3606f8-8854-45f1-bb6b-e8f54856033c': 287000, // Agency Yearly $2,870
+  '4dee2c1d-ffe5-4083-9ca2-26050bf222d0': 4500,   // Starter Monthly $45
+  '0a9ab8da-46fb-4f92-8173-a83d927b75c9': 43200,  // Starter Yearly $432
+  '35dcfa83-e7bb-43ec-9b86-bddd9669961e': 10000,  // Growth Monthly $100
+  'c87185a0-fca7-435f-a53f-8f9ce7529592': 96000,  // Growth Yearly $960
+  'a48221a0-85d9-4774-bc90-8bbdfe935090': 29900,  // Scale Monthly $299
+  '4e3606f8-8854-45f1-bb6b-e8f54856033c': 287000, // Scale Yearly $2,870
 }
 
 const PLAN_PRICES_SANDBOX: Record<string, number> = {

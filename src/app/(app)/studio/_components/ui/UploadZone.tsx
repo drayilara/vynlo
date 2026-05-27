@@ -84,12 +84,22 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
     e.preventDefault();
     dragDepthRef.current = 0;
     setDragState(null);
+
+    // Vynlo asset drag (from results/uploads panel)
     const payload = getAssetDragPayload(e.dataTransfer) || getActiveDragAsset();
-    if (!payload) return;
-    const kind = payload.kind || 'image';
-    const ok = !slotId || slotAccepts(slotId, kind);
-    if (!ok) return;
-    onAsset && onAsset(payload);
+    if (payload) {
+      const kind = payload.kind || 'image';
+      const ok = !slotId || slotAccepts(slotId, kind);
+      if (ok && onAsset) onAsset(payload);
+      return;
+    }
+
+    // Native file drop (from OS file explorer)
+    const file = e.dataTransfer.files?.[0];
+    if (file && file.type.startsWith('image/') && onAsset) {
+      const url = URL.createObjectURL(file);
+      onAsset({ id: file.name, src: url, kind: 'image', name: file.name });
+    }
   };
 
   const dropProps = {

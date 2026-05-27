@@ -15,9 +15,9 @@ import { FAQ_ITEMS_WITH_TRIAL } from '@/lib/billing/faq'
 const TRIAL_PACK = PACKS.find(p => p.trial)!
 
 const CTA_LABELS: Record<PlanName, string> = {
-  creator: 'Start creating',
-  brand: 'Start with Brand',
-  agency: 'Start with Agency',
+  starter: 'Start creating',
+  growth: 'Start with Growth',
+  scale: 'Start with Scale',
 }
 
 export default function ActivatePage() {
@@ -113,7 +113,7 @@ export default function ActivatePage() {
           Pick a plan to start creating, or try Vynlo with a small credit pack.
         </p>
 
-        <p className="activate__social-proof">Trusted by 500+ brands creating UGC ads with AI</p>
+        <p className="activate__social-proof">Trusted by 500+ brands creating ads with AI</p>
 
         <div className="activate__plans">
           <IntervalToggle value={interval} onChange={setInterval} />
@@ -123,7 +123,7 @@ export default function ActivatePage() {
             {PLANS.map(plan => {
               const tier = plan[interval]
               const feat = plan.features
-              const isFeatured = plan.name === 'brand'
+              const isFeatured = plan.name === 'growth'
 
               return (
                 <div key={plan.name} className="activate__plan-card" data-featured={isFeatured || undefined}>

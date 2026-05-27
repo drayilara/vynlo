@@ -62,6 +62,10 @@ export const MODEL_RULES: Record<string, ModelRules> = {
   'veo3': {
     prompt: { required: true },
   },
+  'gemini-omni': {
+    prompt: { required: true, maxLength: 20000 },
+    image: { maxCount: 7 },
+  },
   'omnihuman1.5': {
     image: { required: true },
     audio: { required: true, maxDuration: 35 },

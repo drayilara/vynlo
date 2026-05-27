@@ -3,16 +3,18 @@ import Link from "next/link";
 export default function HeroSection() {
   return (
     <section className="lp-section-pad flex flex-col items-center text-center gap-7 px-6 pt-24 pb-20 md:px-14 md:pt-[140px] md:pb-[120px] max-w-[1100px] mx-auto">
-      <h1 className="lp-h1 font-display font-bold text-[48px] md:text-[88px] leading-[0.98] tracking-[-0.035em] max-w-[1000px]">
-        Idea to live UGC video in{" "}
+      <h1 className="lp-h1 font-display font-bold text-[32px] md:text-[59px] leading-[0.98] tracking-[-0.035em] max-w-[1000px]">
+        <span className="line-through decoration-[var(--muted)] decoration-[3px]">
+          1 creator, 2 weeks, 2 ad creatives
+        </span>{" "}
+        or{" "}
         <span className="text-[var(--accent)] underline decoration-4 underline-offset-[10px]">
-          under 5 minutes.
+          10 ad creatives right now?
         </span>
       </h1>
       <p className="lp-sub font-body text-xl leading-[1.55] text-[var(--fg-variant)] max-w-[720px]">
-        Vynlo is an AI UGC studio for ecomm brands, TikTok sellers, and agencies.
-        Choose from 50+ AI actors, generate videos and images, and launch content
-        that converts — no camera, no creators, no waiting.
+        Vynlo is an AI creative studio for ecom brands — generate images, videos,
+        and ad formats at scale, without agencies or creators.
       </p>
       <div className="lp-cta-row flex flex-col sm:flex-row gap-3.5 items-center mt-2">
         <Link

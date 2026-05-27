@@ -14,10 +14,13 @@ interface ModelCapability {
   durationFixed: boolean;
   maxImages: number;
   multiRef: boolean;
+  /** When false, model only accepts reference images (no first/last frame). Default true. */
+  framesSupported?: boolean;
   qualityDisabled: string[];
   draftQualityDisabled: string[];
   hasDraftMode: boolean;
   imageConstraints: ImageConstraints;
+  qualityLabels?: Record<string, string>;
 }
 
 const RATIOS_VEO: OptionItem[] = [
@@ -58,6 +61,18 @@ const DURATIONS_VEO: OptionItem[] = [
   { id: '8', label: '8s' },
 ];
 
+const RATIOS_GEMINI: OptionItem[] = [
+  { id: '16:9', w: 22, h: 12, sub: 'Landscape' },
+  { id: '9:16', w: 12, h: 20, sub: 'Portrait' },
+];
+
+const DURATIONS_GEMINI: OptionItem[] = [
+  { id: '4',  label: '4s' },
+  { id: '6',  label: '6s' },
+  { id: '8',  label: '8s' },
+  { id: '10', label: '10s' },
+];
+
 export const MODEL_CAPS: Record<VideoModel, ModelCapability> = {
   veo3: {
     ratios: RATIOS_VEO,
@@ -94,6 +109,20 @@ export const MODEL_CAPS: Record<VideoModel, ModelCapability> = {
     draftQualityDisabled: ['cinema'],
     hasDraftMode: true,
     imageConstraints: { formats: 'JPEG, PNG, WEBP', maxSizeMB: 30 },
+  },
+  'gemini-omni': {
+    ratios: RATIOS_GEMINI,
+    durations: DURATIONS_GEMINI,
+    defaultDuration: 8,
+    durationFixed: false,
+    maxImages: 7,
+    multiRef: true,
+    framesSupported: false,
+    qualityDisabled: [],
+    draftQualityDisabled: [],
+    hasDraftMode: false,
+    imageConstraints: { formats: 'JPG, PNG, WEBP', maxSizeMB: 20 },
+    qualityLabels: { standard: '720p', hd: '1080p', cinema: '4K' },
   },
 };
 
@@ -162,6 +191,15 @@ export function clampToModel(state: VideoCreateState): Partial<VideoCreateState>
     changed = true;
   }
 
+  // Force refs mode if model doesn't support first/last frame
+  if (state.imageMode === 'frames' && caps.framesSupported === false) {
+    patch.imageMode = 'refs';
+    // Preserve existing images, reindex as ref slots
+    const filled = state.images.filter(i => !!i.url);
+    patch.images = filled.map((img, idx) => ({ ...img, slot: idx }));
+    changed = true;
+  }
+
   return changed ? patch : null;
 }
 
@@ -192,4 +230,5 @@ const VIDEO_MODEL_NAMES: Record<VideoModel, string> = {
   veo3: 'Veo 3.1',
   kling3: 'Kling 3.0',
   seedance2: 'Seedance 2.0',
+  'gemini-omni': 'Gemini Omni',
 };

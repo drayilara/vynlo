@@ -11,10 +11,10 @@ import { DiscreteSlider } from '../ui/DiscreteSlider'
 // ─── Pack stops (slider positions) ─────────────────────────
 
 const PACK_STOPS = [
-  { name: 'Starter', credits: 100,  price: 12,  rate: 12,   nudge: 'Add $9 more for Creator Pack — get 80 extra credits' },
-  { name: 'Creator', credits: 180,  price: 21,  rate: 11.7, nudge: 'Add $23 more for Brand Pack — get 220 extra credits' },
-  { name: 'Brand',   credits: 400,  price: 44,  rate: 11,   nudge: 'Add $88 more for Agency Pack — get 800 extra credits' },
-  { name: 'Agency',  credits: 1200, price: 132, rate: 11,   nudge: 'Add $120 more for Mega Pack — double your credits' },
+  { name: 'Mini',    credits: 100,  price: 12,  rate: 12,   nudge: 'Add $9 more for Starter Pack — get 80 extra credits' },
+  { name: 'Starter', credits: 180,  price: 21,  rate: 11.7, nudge: 'Add $23 more for Growth Pack — get 220 extra credits' },
+  { name: 'Growth',  credits: 400,  price: 44,  rate: 11,   nudge: 'Add $88 more for Scale Pack — get 800 extra credits' },
+  { name: 'Scale',   credits: 1200, price: 132, rate: 11,   nudge: 'Add $120 more for Mega Pack — double your credits' },
   { name: 'Mega',    credits: 2400, price: 252, rate: 10.5, nudge: null },
 ] as const
 

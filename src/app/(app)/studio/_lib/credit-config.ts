@@ -16,8 +16,8 @@ interface CreditEntry {
   byResolution?: Record<string, number>;
   /** Draft mode: flat override (number) or per-resolution overrides (Record) */
   draft?: number | Record<string, number>;
-  /** Flat surcharge added to the final cost (e.g. TTS/audio generation fee) */
-  surcharge?: number;
+  /** Flat surcharge added to the final cost. Scalar or per-resolution/quality record. */
+  surcharge?: number | Record<string, number>;
   /** At-cost pricing for first video (trial users only) */
   firstVideo?: number | Record<string, number>;
   /** At-cost pricing for first video in draft mode */
@@ -48,6 +48,8 @@ export const CREDIT_TABLE: Record<string, CreditEntry> = {
                            firstVideo: { standard: 1, cinema: 2 } },
   'veo3.video':          { mode: 'flat', base: 80, draft: 16,
                            firstVideo: 20, firstVideoDraft: 4 },
+  'gemini-omni.video':   { mode: 'per_second', base: 3,
+                           surcharge: { standard: 6, hd: 6, cinema: 30 } },
 
   // ── Lip Sync (per-second + 1 credit surcharge for potential TTS/audio generation) ──
   'seedance2.lipsync':   { mode: 'per_second', base: 9,
@@ -96,6 +98,16 @@ function getResolutionKeys(opts: { resolution?: string; quality?: string }): str
   return keys;
 }
 
+/** Resolve surcharge: scalar pass-through, record lookup by resolution/quality keys. */
+function resolveSurcharge(raw: number | Record<string, number> | undefined, keys: string[]): number {
+  if (raw == null) return 0;
+  if (typeof raw === 'number') return raw;
+  for (const k of keys) {
+    if (raw[k] != null) return raw[k];
+  }
+  return 0;
+}
+
 // ── Public API ──
 
 export interface CreditRate {
@@ -116,8 +128,8 @@ export function getCreditRate(
   const entry = getEntry(modelId, tool);
   if (!entry) return { mode: 'flat', rate: 0, surcharge: 0 };
 
-  const s = entry.surcharge ?? 0;
   const keys = getResolutionKeys(opts);
+  const s = resolveSurcharge(entry.surcharge, keys);
 
   // First video + draft mode (at-cost draft rate for trial users)
   if (opts.firstVideo && opts.draft && entry.firstVideoDraft != null) {
@@ -177,7 +189,8 @@ export function getCreditCost(
   opts: { resolution?: string; quality?: string; draft?: boolean; duration?: number; firstVideo?: boolean } = {},
 ): number {
   const entry = getEntry(modelId, tool);
-  const surcharge = entry?.surcharge ?? 0;
+  const keys = getResolutionKeys(opts);
+  const surcharge = resolveSurcharge(entry?.surcharge, keys);
   const { mode, rate } = getCreditRate(modelId, tool, opts);
   if (mode === 'per_second' && opts.duration) {
     return Math.round(rate * opts.duration) + surcharge;

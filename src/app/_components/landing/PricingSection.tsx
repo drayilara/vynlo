@@ -4,9 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 
 const PLANS = [
-  { id: "creator", name: "Creator", monthly: 45, yearly: 432, yearlySave: 108, bestFor: "Affiliates", featured: false },
-  { id: "brand", name: "Brand", monthly: 100, yearly: 960, yearlySave: 240, bestFor: "Growing brands", featured: true },
-  { id: "agency", name: "Agency", monthly: 299, yearly: 2870, yearlySave: 718, bestFor: "Agencies & teams", featured: false },
+  { id: "starter", name: "Starter", monthly: 45, yearly: 432, yearlySave: 108, bestFor: "Brands getting their first ads out", featured: false },
+  { id: "growth", name: "Growth", monthly: 100, yearly: 960, yearlySave: 240, bestFor: "Brands scaling their creative output", featured: true },
+  { id: "scale", name: "Scale", monthly: 299, yearly: 2870, yearlySave: 718, bestFor: "Brands running multiple products or markets", featured: false },
 ];
 
 function PlanCard({ name, monthly, yearly, yearlySave, bestFor, featured, billing }: typeof PLANS[0] & { billing: string }) {
@@ -32,7 +32,7 @@ function PlanCard({ name, monthly, yearly, yearlySave, bestFor, featured, billin
       <div>
         <div className="font-body text-[11px] font-bold tracking-[0.14em] text-[var(--muted-4)] uppercase">{name}</div>
         <div className="mt-3.5 font-body text-xs text-[var(--muted)]">Best for</div>
-        <div className="mt-1 font-display font-bold text-[22px] tracking-[-0.02em] text-[var(--fg)] leading-[1.15]">{bestFor}</div>
+        <div className="mt-1 font-body font-medium text-[14px] tracking-[-0.01em] text-[var(--muted)] leading-[1.35]">{bestFor}</div>
       </div>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline gap-1.5">

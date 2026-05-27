@@ -21,19 +21,19 @@ export interface PlanDisplay {
 }
 
 const PLAN_PRICES: Record<PlanName, { monthly: number; yearly: number }> = {
-  creator: { monthly: 45,  yearly: 432  },
-  brand:   { monthly: 100, yearly: 960  },
-  agency:  { monthly: 299, yearly: 2870 },
+  starter: { monthly: 45,  yearly: 432  },
+  growth:  { monthly: 100, yearly: 960  },
+  scale:   { monthly: 299, yearly: 2870 },
 }
 
 const YEARLY_MONTHLY_EQUIV: Record<PlanName, number> = {
-  creator: 36, brand: 80, agency: 239,
+  starter: 36, growth: 80, scale: 239,
 }
 
 export const PLAN_FEATURES: Record<PlanName, PlanFeatures> = {
-  creator: { bestFor: 'Affiliates',                videosPerMonth: 22,  imagesPerMonth: 180,  seats: '1',         batchGeneration: true,  priorityGeneration: false, support: 'In-app chat' },
-  brand:   { bestFor: 'Growing brands',          videosPerMonth: 50,  imagesPerMonth: 400,  seats: '2',         batchGeneration: true,  priorityGeneration: false, support: 'In-app chat' },
-  agency:  { bestFor: 'Agencies & teams',         videosPerMonth: 150, imagesPerMonth: 1200, seats: 'Up to 10',  batchGeneration: true,  priorityGeneration: true,  support: 'Dedicated (founder-led)' },
+  starter: { bestFor: 'Brands getting their first ads out',           videosPerMonth: 22,  imagesPerMonth: 180,  seats: '1',         batchGeneration: true,  priorityGeneration: false, support: 'In-app chat' },
+  growth:  { bestFor: 'Brands scaling their creative output',        videosPerMonth: 50,  imagesPerMonth: 400,  seats: '2',         batchGeneration: true,  priorityGeneration: false, support: 'In-app chat' },
+  scale:   { bestFor: 'Brands running multiple products or markets', videosPerMonth: 150, imagesPerMonth: 1200, seats: 'Up to 10',  batchGeneration: true,  priorityGeneration: true,  support: 'Dedicated (founder-led)' },
 }
 
 export const PLANS: PlanDisplay[] = (() => {
@@ -68,10 +68,10 @@ export interface PackDisplay {
 
 const PACK_NAMES: Record<number, string> = {
   50:   'Trial Pack',
-  100:  'Starter Pack',
-  180:  'Creator Pack',
-  400:  'Brand Pack',
-  1200: 'Agency Pack',
+  100:  'Mini Pack',
+  180:  'Starter Pack',
+  400:  'Growth Pack',
+  1200: 'Scale Pack',
   2400: 'Mega Pack',
 }
 
