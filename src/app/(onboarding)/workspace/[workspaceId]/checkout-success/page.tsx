@@ -3,7 +3,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useWorkspace } from '@/lib/workspace/WorkspaceProvider'
+import { useAuth } from '@/lib/auth/AuthProvider'
 import { useBillingState } from '@/lib/billing/use-billing-state'
+import { PLANS, TRIAL_PRICE } from '@/lib/billing/plans'
+import { trackMeta, identifyUser } from '@/lib/meta-pixel'
 
 type Phase = 'polling' | 'success' | 'timeout'
 
@@ -13,9 +16,11 @@ const SUCCESS_REDIRECT_MS = 3_000
 
 export default function CheckoutSuccessPage() {
   const { workspaceId } = useWorkspace()
+  const { user } = useAuth()
   const router = useRouter()
   const [phase, setPhase] = useState<Phase>('polling')
   const startRef = useRef(Date.now())
+  const firedRef = useRef(false)
 
   const { state, error } = useBillingState(
     workspaceId,
@@ -39,6 +44,40 @@ export default function CheckoutSuccessPage() {
       setPhase('timeout')
     }
   }, [phase, state, error])
+
+  // ── Meta Pixel: fire StartTrial or Subscribe once payment confirms ──
+  // The `co` query param (set by the checkout route) identifies what was bought, so a
+  // returning credit-pack/renewal buyer (also state 'active') does NOT re-fire Subscribe.
+  // Pack purchases are tracked server-side as a Purchase event instead. Value + content
+  // come from server-truth billing state; the event_id is a stable purchase id for dedup.
+  useEffect(() => {
+    if (firedRef.current || phase !== 'polling') return
+    const co = new URLSearchParams(window.location.search).get('co')
+
+    if (co === 'trial' && state?.type === 'trial_active') {
+      if (user?.email) identifyUser(user.email, user.id)
+      trackMeta(
+        'StartTrial',
+        { content_name: 'trial', value: TRIAL_PRICE, currency: 'USD' },
+        `starttrial:${workspaceId}`,
+      )
+      firedRef.current = true
+    } else if (co === 'plan' && state?.type === 'active') {
+      if (user?.email) identifyUser(user.email, user.id)
+      const sub = state.sub
+      const plan = PLANS.find(p => p.name === sub.plan)
+      const value = plan ? plan[sub.interval].price : 0
+      if (value === 0) {
+        console.warn('[meta-pixel] Subscribe computed value 0', { plan: sub.plan, interval: sub.interval })
+      }
+      trackMeta(
+        'Subscribe',
+        { content_name: `${sub.plan}_${sub.interval}`, value, currency: 'USD' },
+        `subscribe:${sub.polar_subscription_id}`,
+      )
+      firedRef.current = true
+    }
+  }, [phase, state, user, workspaceId])
 
   // Redirect to home after success
   useEffect(() => {

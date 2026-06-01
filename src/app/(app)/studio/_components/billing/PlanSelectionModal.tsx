@@ -6,6 +6,8 @@ import { Modal, ModalTitle } from '../ui/Modal'
 import { IntervalToggle } from './IntervalToggle'
 import { PLANS, PLAN_FEATURES } from '@/lib/billing/plans'
 import { toast } from 'sonner'
+import { useAuth } from '@/lib/auth/AuthProvider'
+import { trackMeta, identifyUser } from '@/lib/meta-pixel'
 import type { PlanInterval, PlanName } from '@/lib/billing/types'
 
 interface PlanSelectionModalProps {
@@ -29,16 +31,25 @@ const START_LABELS: Record<PlanName, string> = {
 }
 
 export function PlanSelectionModal({ open, onOpenChange, context, lockedCredits, workspaceId }: PlanSelectionModalProps) {
+  const { user } = useAuth()
   const [interval, setInterval] = useState<PlanInterval>('yearly')
   const [loading, setLoading] = useState(false)
 
   async function handleSelect(productId: string) {
+    // Meta Pixel: browser InitiateCheckout sharing one event_id with the server CAPI event.
+    if (user?.email) identifyUser(user.email, user.id)
+    const plan = PLANS.find(p => p[interval].productId === productId)
+    const eventId = crypto.randomUUID()
+    trackMeta('InitiateCheckout', plan
+      ? { content_name: `${plan.name}_${interval}`, value: plan[interval].price, currency: 'USD' }
+      : { content_name: productId }, eventId)
+
     setLoading(true)
     try {
       const res = await fetch('/api/billing/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId, workspaceId }),
+        body: JSON.stringify({ productId, workspaceId, eventId }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))

@@ -20,6 +20,8 @@ export interface PlanDisplay {
   yearly:  { productId: string; price: number; credits: number; savings: number; monthlyEquiv: number }
 }
 
+export const TRIAL_PRICE = 5
+
 const PLAN_PRICES: Record<PlanName, { monthly: number; yearly: number }> = {
   starter: { monthly: 45,  yearly: 432  },
   growth:  { monthly: 100, yearly: 960  },
@@ -76,7 +78,7 @@ const PACK_NAMES: Record<number, string> = {
 }
 
 const PACK_PRICES: Record<number, number> = {
-  50:   5,
+  50:   TRIAL_PRICE,
   100:  12,
   180:  21,
   400:  44,
@@ -99,6 +101,16 @@ export const PACKS: PackDisplay[] = Object.entries(PACK_MAP)
 /** Returns the cheapest pack whose credits >= shortfall. */
 export function findSmallestCoveringPack(shortfall: number): PackDisplay | undefined {
   return PACKS.find(p => !p.trial && p.credits >= shortfall)
+}
+
+/** Get a credit pack's dollar price by Polar product ID. Returns undefined for unknown products. */
+export function getPackPrice(productId: string): number | undefined {
+  return PACKS.find(p => p.productId === productId)?.price
+}
+
+/** Get a credit pack's display name by Polar product ID. */
+export function getPackName(productId: string): string | undefined {
+  return PACKS.find(p => p.productId === productId)?.name
 }
 
 /** Reverse lookup: plan name + interval → Polar product ID. */

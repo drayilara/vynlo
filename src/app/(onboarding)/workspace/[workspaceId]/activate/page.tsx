@@ -9,6 +9,7 @@ import { useBillingState } from '@/lib/billing/use-billing-state'
 import { PLANS, PACKS } from '@/lib/billing/plans'
 import { IntervalToggle } from '@/app/(app)/studio/_components/billing/IntervalToggle'
 import { toast } from 'sonner'
+import { trackMeta, identifyUser } from '@/lib/meta-pixel'
 import type { PlanInterval, PlanName } from '@/lib/billing/types'
 import { FAQ_ITEMS_WITH_TRIAL } from '@/lib/billing/faq'
 
@@ -29,6 +30,7 @@ export default function ActivatePage() {
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [openFaq, setOpenFaq] = useState<number | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [avatarError, setAvatarError] = useState(false)
   const profileRef = useRef<HTMLDivElement>(null)
 
   // Close profile dropdown on outside click
@@ -47,13 +49,35 @@ export default function ActivatePage() {
   }, [shouldRedirect, router, workspaceId])
   if (shouldRedirect) return null
 
+  // ── Meta Pixel: identify user + fire CompleteRegistration on mount ──
+  // Dedup id is keyed on the workspace so it merges with the server CAPI event and
+  // coalesces repeat activate-page mounts (Meta dedups same event_id within 48h).
+  useEffect(() => {
+    if (user?.email) identifyUser(user.email, user.id)
+    trackMeta('CompleteRegistration', { content_name: 'signup' }, `completeregistration:${workspaceId}`)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   async function handleCheckout(productId: string) {
+    // ── Meta Pixel: fire InitiateCheckout, sharing one event_id with the CAPI event ──
+    // Re-init the pixel with the user's email here so the browser event carries `em` for
+    // Advanced Matching — the mount-time identify can miss if `user` wasn't hydrated yet.
+    if (user?.email) identifyUser(user.email, user.id)
+    const trial = PACKS.find(p => p.productId === productId)
+    const plan = !trial ? PLANS.find(p => p[interval].productId === productId) : null
+    const meta = trial
+      ? { content_name: 'trial', value: trial.price, currency: 'USD' }
+      : plan
+        ? { content_name: `${plan.name}_${interval}`, value: plan[interval].price, currency: 'USD' }
+        : { content_name: productId }
+    const eventId = crypto.randomUUID()
+    trackMeta('InitiateCheckout', meta, eventId)
+
     setCheckoutLoading(true)
     try {
       const res = await fetch('/api/billing/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId, workspaceId }),
+        body: JSON.stringify({ productId, workspaceId, eventId }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
@@ -84,8 +108,8 @@ export default function ActivatePage() {
             className="activate__profile-trigger"
             onClick={() => setProfileOpen(p => !p)}
           >
-            {user?.user_metadata?.avatar_url ? (
-              <img src={user.user_metadata.avatar_url} alt="" className="activate__profile-avatar" />
+            {user?.user_metadata?.avatar_url && !avatarError ? (
+              <img src={user.user_metadata.avatar_url} alt="" className="activate__profile-avatar" onError={() => setAvatarError(true)} />
             ) : (user?.user_metadata?.full_name ?? user?.email) ? (
               <span className="activate__profile-initials">
                 {(user?.user_metadata?.full_name ?? user?.email ?? '').slice(0, 2).toUpperCase()}

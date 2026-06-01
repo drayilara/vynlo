@@ -3,8 +3,10 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Modal, ModalTitle } from '../ui/Modal'
 import { motion } from 'framer-motion'
-import { PACKS } from '@/lib/billing/plans'
+import { PACKS, getPackName } from '@/lib/billing/plans'
 import { useBillingState } from '@/lib/billing/use-billing-state'
+import { useAuth } from '@/lib/auth/AuthProvider'
+import { trackMeta, identifyUser } from '@/lib/meta-pixel'
 import { toast } from 'sonner'
 import { DiscreteSlider } from '../ui/DiscreteSlider'
 
@@ -32,6 +34,7 @@ interface BuyCreditsModalProps {
 
 export function BuyCreditsModal({ open, onOpenChange, context, shortfall, workspaceId, billingStatus, accessUntil }: BuyCreditsModalProps) {
   const { balance: available, isLoading: walletLoading } = useBillingState(workspaceId ?? null)
+  const { user } = useAuth()
   const [loading, setLoading] = useState(false)
   const [portalLoading, setPortalLoading] = useState(false)
 
@@ -73,12 +76,17 @@ export function BuyCreditsModal({ open, onOpenChange, context, shortfall, worksp
 
   async function handleBuy() {
     if (!productId) return
+    // Meta Pixel: browser InitiateCheckout sharing one event_id with the server CAPI event.
+    if (user?.email) identifyUser(user.email, user.id)
+    const eventId = crypto.randomUUID()
+    trackMeta('InitiateCheckout', { content_name: getPackName(productId) ?? productId, value: stop.price, currency: 'USD' }, eventId)
+
     setLoading(true)
     try {
       const res = await fetch('/api/billing/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId, workspaceId }),
+        body: JSON.stringify({ productId, workspaceId, eventId }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))

@@ -53,9 +53,9 @@ export async function getBillingState(workspaceId: string): Promise<BillingState
   if (sub?.status === 'canceled' && new Date(sub.current_period_end) > new Date()) {
     return { type: 'canceled', sub, accessUntil: new Date(sub.current_period_end) }
   }
-  if (sub?.status === 'revoked')  return { type: 'revoked' }
   if (trial?.status === 'active') return { type: 'trial_active', trial }
   if (trial?.status === 'locked') return { type: 'trial_locked', trial }
+  if (sub?.status === 'revoked')  return { type: 'revoked' }
   return { type: 'none' }
 }
 

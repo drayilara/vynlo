@@ -1,6 +1,8 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { getPlanMeta, getPackMeta, getPlanPrice } from './config'
+import { trackServerEvent } from '@/lib/meta-capi'
 import { getActiveSub } from './queries'
+import { TRIAL_PRICE, getPackPrice, getPackName } from './plans'
 import type { PolarWebhookEvent, PolarSubscriptionEvent, PolarOrderEvent } from './types'
 
 /** Throw on Supabase errors so Inngest retries the step. */
@@ -225,6 +227,14 @@ async function handleSubscriptionOrder(event: PolarOrderEvent, workspaceId: stri
     credits: meta.credits,
     type: 'pack_purchase',
   }))
+
+  // Meta CAPI: Subscribe (event_id shared with the browser pixel for dedup)
+  const planPrice = (getPlanPrice(sub.productId) ?? 0) / 100
+  await trackServerEvent('Subscribe', {
+    email: event.data.customer.email,
+    externalId: workspaceId,
+  }, { value: planPrice, currency: 'USD', content_name: `${meta.plan}_${meta.interval}` },
+    undefined, `subscribe:${sub.id}`)
 }
 
 // ── Renewal order ──
@@ -347,6 +357,13 @@ async function handlePackOrder(event: PolarOrderEvent, workspaceId: string, pola
       expires_at: expiresAt,
     }))
 
+    // Meta CAPI: StartTrial (event_id shared with the browser pixel for dedup)
+    await trackServerEvent('StartTrial', {
+      email: event.data.customer.email,
+      externalId: workspaceId,
+    }, { value: TRIAL_PRICE, currency: 'USD', content_name: 'trial' },
+      undefined, `starttrial:${workspaceId}`)
+
     return { trialCreated: { workspaceId, expiresAt } }
   }
 
@@ -366,6 +383,16 @@ async function handlePackOrder(event: PolarOrderEvent, workspaceId: string, pola
   }))
 
   assertOk(await db.rpc('add_credits', { p_workspace_id: workspaceId, p_amount: pack.credits }))
+
+  // Meta CAPI: Purchase (server-only — credit packs have no browser conversion event)
+  await trackServerEvent('Purchase', {
+    email: event.data.customer.email,
+    externalId: workspaceId,
+  }, {
+    value: getPackPrice(event.data.productId) ?? 0,
+    currency: 'USD',
+    content_name: getPackName(event.data.productId) ?? event.data.productId,
+  }, undefined, `purchase:${event.data.id}`)
 }
 
 // ─── Helpers ────────────────────────────────────────────

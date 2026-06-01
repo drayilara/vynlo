@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { ensureWorkspace } from "@/lib/workspace/provisioning";
+import { trackServerEvent } from "@/lib/meta-capi";
 import { NextResponse } from "next/server";
 
 const VALID_OTP_TYPES = ["magiclink", "signup"] as const;
@@ -52,6 +53,19 @@ export async function GET(request: Request) {
       const { workspaceId, isNew } = await ensureWorkspace(supabase, user.id);
 
       if (isNew) {
+        // Meta CAPI: CompleteRegistration
+        const cookies = request.headers.get('cookie') ?? ''
+        const fbc = cookies.match(/(?:^|;\s*)_fbc=([^;]*)/)?.[1]
+        const fbp = cookies.match(/(?:^|;\s*)_fbp=([^;]*)/)?.[1]
+        await trackServerEvent('CompleteRegistration', {
+          email: user.email!,
+          externalId: workspaceId,
+          clientIp: (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || undefined,
+          clientUserAgent: request.headers.get('user-agent') ?? undefined,
+          fbc: fbc || undefined,
+          fbp: fbp || undefined,
+        }, undefined, `${origin}/signup`, `completeregistration:${workspaceId}`)
+
         // New sign-up — send to activation page
         return NextResponse.redirect(`${origin}/workspace/${workspaceId}/activate`);
       }
