@@ -8,7 +8,7 @@ type MetaEventName =
   | 'StartTrial'
   | 'Subscribe'
 
-type MetaEventParams = Record<string, string | number | boolean>
+type MetaEventParams = Record<string, string | number | boolean | undefined>
 
 declare global {
   interface Window {
