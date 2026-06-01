@@ -162,7 +162,10 @@ export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, 
               type="button"
               aria-label="Previous"
             >
-              <img src={getDisplaySrc(prev)} alt="" />
+              {prev.kind === 'video'
+                ? <video src={prev.src} muted playsInline preload="metadata" />
+                : <img src={getDisplaySrc(prev)} alt="" />
+              }
               <span className="modal__peek-chip">
                 <Icon name="chevron_left" />
               </span>
@@ -186,7 +189,10 @@ export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, 
               type="button"
               aria-label="Next"
             >
-              <img src={getDisplaySrc(next)} alt="" />
+              {next.kind === 'video'
+                ? <video src={next.src} muted playsInline preload="metadata" />
+                : <img src={getDisplaySrc(next)} alt="" />
+              }
               <span className="modal__peek-chip">
                 <Icon name="chevron_right" />
               </span>

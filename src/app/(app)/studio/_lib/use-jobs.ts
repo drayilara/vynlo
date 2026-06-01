@@ -208,8 +208,17 @@ export function useActiveJobs(opts?: {
             table: 'jobs',
             filter: `workspace_id=eq.${workspaceId}`,
           }, (payload) => {
-            const jobId = (payload.new as { id: string }).id;
-            if (trackedIdsRef.current.has(jobId)) {
+            const row = payload.new as JobRow;
+            // Merge the new row into any card we're already showing so late
+            // updates (e.g. persistence swapping temp URLs for permanent Supabase
+            // URLs, plus covers/duration) land without a reload.
+            setJobs(prev => {
+              if (!prev.has(row.id)) return prev;
+              const next = new Map(prev);
+              next.set(row.id, { ...next.get(row.id)!, ...row });
+              return next;
+            });
+            if (trackedIdsRef.current.has(row.id)) {
               if (timerRef.current) clearTimeout(timerRef.current);
               poll();
             }

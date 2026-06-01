@@ -68,14 +68,15 @@ export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, 
     setBrowser(null);
   }, [useAssetIn]);
 
-  // Build history items from DB, excluding jobs currently shown as active cards
+  // Build the lightbox's navigable set: succeeded jobs from BOTH active cards and
+  // history, deduped (active wins) and sorted newest-first — so it matches the order
+  // of the openable cards in HistoryView's grid and always contains the opened item.
   const activeJobIds = React.useMemo(() => new Set(activeJobs.map(j => j.id)), [activeJobs]);
-  const historyExcludingActive = React.useMemo(() =>
-    (history ?? []).filter(j => !activeJobIds.has(j.id)),
-    [history, activeJobIds],
-  );
-  const allItems: Asset[] = React.useMemo(() =>
-    historyExcludingActive
+  const modalItems: Asset[] = React.useMemo(() => {
+    const byId = new Map<string, JobRow>();
+    for (const j of activeJobs) byId.set(j.id, j);
+    for (const j of (history ?? [])) if (!byId.has(j.id)) byId.set(j.id, j);
+    return [...byId.values()]
       .filter(j => j.status === 'succeeded' && j.result_urls.length > 0)
       .map(j => ({
         id: j.id,
@@ -93,12 +94,16 @@ export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, 
         const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
         const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
         return tb - ta;
-      }),
-    [historyExcludingActive],
+      });
+  }, [activeJobs, history]);
+  // Grid list excludes active jobs (they render as their own active cards).
+  const allItems: Asset[] = React.useMemo(
+    () => modalItems.filter(it => !activeJobIds.has(it.id)),
+    [modalItems, activeJobIds],
   );
   const failedHistoryJobs = React.useMemo(() =>
-    historyExcludingActive.filter(j => j.status === 'failed'),
-    [historyExcludingActive],
+    (history ?? []).filter(j => j.status === 'failed' && !activeJobIds.has(j.id)),
+    [history, activeJobIds],
   );
 
   // Project callbacks — called from SelectionBar (inside HistoryView) with job IDs already captured
@@ -260,7 +265,7 @@ export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, 
       {openItem && (
         <AssetModal
           item={openItem}
-          allItems={allItems}
+          allItems={modalItems}
           onClose={() => setOpenItem(null)}
           onNavigate={setOpenItem}
           onUseAssetIn={handleUseAssetIn}

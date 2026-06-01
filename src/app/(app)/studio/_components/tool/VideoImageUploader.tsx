@@ -61,7 +61,7 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
 
   const clearSlot = (slot: number) => {
     if (imageMode === 'frames') {
-      onChange({ images: images.map(i => i.slot === slot ? { ...i, url: '', name: undefined } : i) });
+      onChange({ images: images.map(i => i.slot === slot ? { ...i, url: '', name: undefined, coverUrl: undefined } : i) });
     } else {
       const kept = images.filter(i => i.slot !== slot);
       onChange({ images: kept.map((img, idx) => ({ ...img, slot: idx })) });
