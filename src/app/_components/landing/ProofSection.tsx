@@ -8,7 +8,7 @@ import { SHOWCASE_VIDEOS, videoUrl, posterUrl } from "./video-config";
 const PROOF_CARDS = [
   { video: videoUrl("podcast-perfume-ad"), poster: posterUrl("podcast-perfume-ad") },
   { video: videoUrl("omni-landing"), poster: posterUrl("omni-landing") },
-  { video: videoUrl("fashion-treadmill"), poster: posterUrl("fashion-treadmill") },
+  { video: videoUrl("seedance-skin-ointment"), poster: posterUrl("seedance-skin-ointment") },
   { video: videoUrl("vynlo-roller"), poster: posterUrl("vynlo-roller") },
   { video: videoUrl("eyeliner"), poster: posterUrl("eyeliner") },
 ];

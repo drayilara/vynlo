@@ -6,7 +6,7 @@ export const SHOWCASE_VIDEOS = {
     { slug: "eyeliner", label: "Eyeliner" },
     { slug: "omni-landing", label: "Omni" },
     { slug: "podcast-perfume-ad", label: "Podcast Perfume Ad" },
-    { slug: "fashion-treadmill", label: "Fashion Treadmill" },
+    { slug: "seedance-skin-ointment", label: "Skin Ointment" },
   ],
   row2: [
     { slug: "hold-your-product", label: "Hold your product", verb: "Hold" },
