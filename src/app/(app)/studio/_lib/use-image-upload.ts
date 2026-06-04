@@ -13,7 +13,7 @@ export const ACCEPT_STR = '.png,.jpg,.jpeg';
  * Validates type + size, uploads each file via `uploadFile`, then runs `onComplete` (e.g. SWR mutate).
  * Pass a referentially stable `onComplete` (SWR's `mutate` is stable).
  */
-export function useImageUpload(onComplete?: () => void | Promise<void>) {
+export function useImageUpload(onComplete?: () => void | Promise<unknown>) {
   const [uploading, setUploading] = useState(false);
 
   const uploadFiles = useCallback(async (files: FileList | File[]) => {
