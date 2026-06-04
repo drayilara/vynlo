@@ -106,15 +106,57 @@ export async function POST(req: NextRequest) {
   const contentType = req.headers.get('content-type') || '';
   const service = createServiceClient();
 
-  // JSON mode: server-side fetch from source_url (piped assets)
+  // JSON mode: either record-only (client uploaded directly) or server-side fetch (piped assets)
   if (contentType.includes('application/json')) {
-    const body = await req.json();
-    const { source_url, type, workspace_id } = body as {
-      source_url?: string; type?: string; workspace_id?: string;
+    const body = await req.json() as {
+      source_url?: string; storage_path?: string; type?: string; workspace_id?: string;
+      filename?: string; size_bytes?: number; mime_type?: string; duration?: number;
     };
+    const { source_url, type, workspace_id } = body;
 
-    if (!source_url || !type || !ALLOWED_TYPES[type]) {
-      return NextResponse.json({ error: 'source_url and valid type are required' }, { status: 400 });
+    if (!type || !ALLOWED_TYPES[type]) {
+      return NextResponse.json({ error: 'valid type is required' }, { status: 400 });
+    }
+
+    // Record-only mode: bytes were uploaded directly to storage by the authenticated client
+    if (body.storage_path) {
+      const workspaceId = await resolveWorkspaceId(service, user.id, null);
+      if (!body.storage_path.startsWith(`${workspaceId}/`)) {
+        return NextResponse.json({ error: 'Invalid storage path' }, { status: 400 });
+      }
+      const mimeType = body.mime_type && ALLOWED_TYPES[type].includes(body.mime_type)
+        ? body.mime_type
+        : 'application/octet-stream';
+      const { data: urlData } = service.storage.from('uploads').getPublicUrl(body.storage_path);
+      const publicUrl = urlData.publicUrl;
+      const filename = body.filename || body.storage_path.split('/').pop() || 'file';
+
+      const { data: row, error: dbError } = await service
+        .from('uploads')
+        .insert({
+          user_id: user.id,
+          workspace_id: workspaceId,
+          type,
+          filename,
+          storage_path: body.storage_path,
+          public_url: publicUrl,
+          mime_type: mimeType,
+          size_bytes: body.size_bytes ?? 0,
+          duration_seconds: body.duration ?? null,
+          visible: type !== 'audio',
+        })
+        .select('id')
+        .single();
+
+      if (dbError) {
+        console.error('[upload] record db error:', dbError);
+        return NextResponse.json({ error: 'Failed to record upload' }, { status: 500 });
+      }
+      return NextResponse.json({ id: row?.id ?? null, url: publicUrl, type, filename, size_bytes: body.size_bytes ?? 0 });
+    }
+
+    if (!source_url) {
+      return NextResponse.json({ error: 'source_url or storage_path is required' }, { status: 400 });
     }
 
     let res: Response;
@@ -154,41 +196,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(result);
   }
 
-  // FormData mode: direct file upload
-  const formData = await req.formData();
-  const file = formData.get('file') as File | null;
-  const type = formData.get('type') as string | null;
-  const durationStr = formData.get('duration') as string | null;
-  const clientWorkspaceId = formData.get('workspace_id') as string | null;
-
-  if (!file || !type) {
-    return NextResponse.json({ error: 'file and type are required' }, { status: 400 });
-  }
-  if (!ALLOWED_TYPES[type]) {
-    return NextResponse.json({ error: `Invalid type: ${type}` }, { status: 400 });
-  }
-  if (!ALLOWED_TYPES[type].includes(file.type)) {
-    return NextResponse.json({ error: `Invalid file format: ${file.type}` }, { status: 400 });
-  }
-  if (file.size > MAX_SIZE) {
-    return NextResponse.json({ error: `File too large (max ${MAX_SIZE / 1024 / 1024}MB)` }, { status: 400 });
-  }
-
-  const visible = type !== 'audio';
-  const workspaceId = await resolveWorkspaceId(service, user.id, clientWorkspaceId);
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const storagePath = `${workspaceId}/${type}/${Date.now()}_${safeName}`;
-  const buffer = Buffer.from(await file.arrayBuffer());
-
-  const result = await storeAndTrack(service, {
-    buffer, contentType: file.type, storagePath,
-    userId: user.id, workspaceId, type, filename: file.name,
-    sizeBytes: file.size, visible,
-    durationSeconds: durationStr ? parseFloat(durationStr) : null,
-  });
-
-  if ('error' in result) {
-    return NextResponse.json({ error: result.error }, { status: 500 });
-  }
-  return NextResponse.json(result);
+  // Direct file bytes no longer transit this route — clients upload to storage and POST JSON.
+  return NextResponse.json({ error: 'Send JSON (storage_path or source_url), not multipart' }, { status: 415 });
 }

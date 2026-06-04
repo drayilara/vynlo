@@ -10,43 +10,50 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const formData = await request.formData();
-  const file = formData.get('file') as File | null;
-  const name = (formData.get('name') as string) || null;
-  const workspaceId = formData.get('workspace_id') as string;
-
-  if (!file || !workspaceId) {
-    return NextResponse.json({ error: 'Missing file or workspace_id' }, { status: 400 });
+  const { storage_path, name } = await request.json() as {
+    storage_path?: string; name?: string | null;
+  };
+  if (!storage_path) {
+    return NextResponse.json({ error: 'storage_path is required' }, { status: 400 });
   }
 
   const service = createServiceClient();
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const id = crypto.randomUUID();
-  const ext = file.name.split('.').pop() || 'jpg';
-  const originalPath = `${workspaceId}/${id}.${ext}`;
-  const coverPath = `${workspaceId}/${id}_cover.webp`;
 
-  const [uploadResult, coverBuffer] = await Promise.all([
-    service.storage.from('actors').upload(originalPath, buffer, { contentType: file.type, upsert: false }),
-    generateImageCover(buffer),
-  ]);
+  // Resolve the user's workspace (matching middleware's selection) and confirm the path belongs to it.
+  const { data: workspace } = await service
+    .from('workspaces')
+    .select('id')
+    .eq('created_by', user.id)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const workspaceId = workspace?.id ?? user.id;
 
-  if (uploadResult.error) {
-    return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
+  if (!storage_path.startsWith(`${workspaceId}/`)) {
+    return NextResponse.json({ error: 'Invalid storage path' }, { status: 400 });
   }
 
+  // Bytes are already in the `actors` bucket (uploaded browser-direct). Pull them back
+  // with the service role to generate a cover — independent of the bucket's public access.
+  const { data: blob, error: downloadError } = await service.storage.from('actors').download(storage_path);
+  if (downloadError || !blob) {
+    return NextResponse.json({ error: 'Uploaded image not found' }, { status: 400 });
+  }
+  const buffer = Buffer.from(await blob.arrayBuffer());
+
   let coverUrl: string | null = null;
+  const coverBuffer = await generateImageCover(buffer);
   if (coverBuffer) {
+    const coverPath = `${storage_path.replace(/\.[^.]+$/, '')}_cover.webp`;
     const { error: coverErr } = await service.storage
       .from('actors')
       .upload(coverPath, coverBuffer, { contentType: 'image/webp', upsert: false });
-
     if (!coverErr) {
       coverUrl = service.storage.from('actors').getPublicUrl(coverPath).data.publicUrl;
     }
   }
 
-  const imageUrl = service.storage.from('actors').getPublicUrl(originalPath).data.publicUrl;
+  const imageUrl = service.storage.from('actors').getPublicUrl(storage_path).data.publicUrl;
 
   const { data: actor, error: insertError } = await service
     .from('user_actors')
@@ -55,7 +62,7 @@ export async function POST(request: Request) {
       workspace_id: workspaceId,
       image_url: imageUrl,
       cover_url: coverUrl,
-      name,
+      name: name ?? null,
     })
     .select()
     .single();

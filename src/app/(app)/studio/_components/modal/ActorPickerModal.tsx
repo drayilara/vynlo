@@ -1,10 +1,13 @@
 'use client';
 
 import { useState, useRef, useMemo, useCallback } from 'react';
+import Skeleton from 'react-loading-skeleton';
+import 'react-loading-skeleton/dist/skeleton.css';
 import { Modal, ModalTitle } from '../ui/Modal';
 import { Icon } from '../ui/Icon';
 import { ImagePreviewModal } from '../ui/ImagePreviewModal';
 import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
+import { toast } from '@/lib/toast';
 import type { UserActor } from '@/app/(app)/studio/_lib/use-actors';
 
 const capitalize = (s: string | null | undefined): string =>
@@ -113,7 +116,7 @@ export function ActorPickerModal({
 
   // Upload flow
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
+  const [uploadingCount, setUploadingCount] = useState(0);
 
   // Rename flow
   const [renameTarget, setRenameTarget] = useState<UserActor | null>(null);
@@ -147,11 +150,14 @@ export function ActorPickerModal({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !onUploadActor) return;
-    setUploading(true);
+    setUploadingCount(c => c + 1);
     try {
       await onUploadActor(file);
+      toast.success('Actor added');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to upload actor');
     } finally {
-      setUploading(false);
+      setUploadingCount(c => c - 1);
     }
   }, [onUploadActor]);
 
@@ -241,12 +247,22 @@ export function ActorPickerModal({
           <div className="actor-picker__grid-wrap">
             {/* ── My Actors view ── */}
             {view === 'my-actors' ? (
-              userActors.length > 0 ? (
+              userActors.length > 0 || uploadingCount > 0 ? (
                 <div className="actor-picker__grid">
                   <button type="button" className="actor-picker__upload-card" onClick={() => fileInputRef.current?.click()}>
                     <Icon name="cloud_upload" />
                     <span>Upload actor</span>
                   </button>
+                  {Array.from({ length: uploadingCount }).map((_, i) => (
+                    <div key={`uploading-${i}`} className="actor-picker__card actor-picker__card--loading" aria-hidden>
+                      <div className="actor-picker__card-img">
+                        <Skeleton containerClassName="actor-picker__card-skeleton" height="100%" width="100%" baseColor="#1A1A1A" highlightColor="#2C2C2C" borderRadius={0} />
+                      </div>
+                      <div className="actor-picker__card-info">
+                        <Skeleton width={80} baseColor="#1A1A1A" highlightColor="#2C2C2C" />
+                      </div>
+                    </div>
+                  ))}
                   {userActors.map(ua => (
                     <div key={ua.id} className="actor-picker__card">
                       <div className="actor-picker__card-img" onClick={() => handleSelect({ id: ua.id, image_url: ua.image_url, cover_url: ua.cover_url, name: ua.name })}>

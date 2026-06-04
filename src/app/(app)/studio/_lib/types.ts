@@ -216,6 +216,8 @@ export interface UploadedImage {
   coverUrl?: string;
   name?: string;
   slot: number;
+  /** Byte size of the locally-selected file, when known. Used for a generate-time model-cap recheck. */
+  sizeBytes?: number;
 }
 
 export type ImageMode = 'frames' | 'refs';
@@ -247,6 +249,8 @@ export interface AssetPayload {
   kind?: 'image' | 'video' | 'audio';
   name?: string;
   coverSrc?: string;
+  /** Byte size when the payload came from a local file selection. */
+  sizeBytes?: number;
 }
 
 export interface FormsState {

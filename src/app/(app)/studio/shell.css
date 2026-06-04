@@ -7829,6 +7829,9 @@ body[data-dragging-asset] .upload[data-drop-state="reject"] .upload__t {
 .actor-picker__card:active {
   transform: scale(0.98);
 }
+.actor-picker__card--loading { cursor: default; pointer-events: none; }
+.actor-picker__card-skeleton { display: block; width: 100%; height: 100%; line-height: 0; }
+.actor-picker__card-skeleton .react-loading-skeleton { display: block; height: 100%; }
 
 .actor-picker__card-img {
   position: relative;

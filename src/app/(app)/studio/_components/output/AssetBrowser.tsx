@@ -6,14 +6,11 @@ import { HistoryItem } from '@/app/(app)/studio/_components/output/HistoryItem';
 import { isActive, matchesAsset } from '@/app/(app)/studio/_lib/filter-utils';
 import { useUploads } from '@/app/(app)/studio/_lib/use-uploads';
 import { useProjects, useProjectItems } from '@/app/(app)/studio/_lib/use-projects';
-import { getWorkspaceId } from '@/app/(app)/studio/_lib/workspace';
+import { useImageUpload } from '@/app/(app)/studio/_lib/use-image-upload';
 import capitalize from 'lodash.capitalize';
 import { getInternalModelId } from '@/app/(app)/studio/_lib/payload-builders';
 import type { Asset, Filters } from '@/app/(app)/studio/_lib/types';
 
-const ACCEPTED_TYPES = ['image/png', 'image/jpeg'];
-const MAX_SIZE = 50 * 1024 * 1024;
-const ACCEPT_STR = '.png,.jpg,.jpeg';
 const NOOP_OPEN = () => {};
 
 /* ---- AssetBrowser ---- */
@@ -31,8 +28,8 @@ export function AssetBrowser({ mode, onOpen, onUseAssetIn, onDeleteAsset, filter
   const isUploads = mode === 'uploads';
 
   const { uploads, mutate } = useUploads();
-  const [uploading, setUploading] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const { uploadFiles, uploading, ACCEPT_STR } = useImageUpload(mutate);
 
   const handleDelete = React.useCallback(async (asset: Asset) => {
     if (asset.origin === 'upload') {
@@ -43,26 +40,6 @@ export function AssetBrowser({ mode, onOpen, onUseAssetIn, onDeleteAsset, filter
     }
   }, [onDeleteAsset, mutate]);
 
-  const uploadFiles = React.useCallback(async (files: FileList | File[]) => {
-    const valid = Array.from(files).filter(f =>
-      ACCEPTED_TYPES.includes(f.type) && f.size <= MAX_SIZE,
-    );
-    if (valid.length === 0) return;
-    setUploading(true);
-    try {
-      const wsId = await getWorkspaceId();
-      await Promise.all(valid.map(async (file) => {
-        const fd = new FormData();
-        fd.append('file', file);
-        fd.append('type', 'image');
-        fd.append('workspace_id', wsId);
-        await fetch('/api/upload', { method: 'POST', body: fd });
-      }));
-      await mutate();
-    } finally {
-      setUploading(false);
-    }
-  }, [mutate]);
   const { projects } = useProjects();
   const { items: projectItems, loading: projectItemsLoading } = useProjectItems(projectId);
 

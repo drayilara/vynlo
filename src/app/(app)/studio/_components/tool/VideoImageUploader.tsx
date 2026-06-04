@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef } from 'react';
 import type { UploadedImage, VideoModel, ImageMode } from '@/app/(app)/studio/_lib/types';
-import { getModelCaps } from '@/app/(app)/studio/_lib/video-utils';
+import { getModelCaps, VIDEO_MODEL_NAMES } from '@/app/(app)/studio/_lib/video-utils';
+import { toast } from '@/lib/toast';
 import { UploadZone } from '../ui/UploadZone';
 import { Icon } from '../ui/Icon';
 import { ImagePreviewModal } from '../ui/ImagePreviewModal';
@@ -35,7 +36,14 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
   const filled = images.filter(i => !!i.url);
   const showModeToggle = caps.multiRef && caps.framesSupported !== false;
   const { formats, maxSizeMB } = caps.imageConstraints;
+  const maxSizeBytes = maxSizeMB * 1024 * 1024;
   const uploadSub = <>{formats} up to {maxSizeMB}MB &middot; <span className="upload__link">browse</span> or drag from your assets</>;
+
+  const rejectOversize = ({ sizeBytes }: { sizeBytes: number; name: string }) => {
+    const modelName = VIDEO_MODEL_NAMES[model as VideoModel] ?? 'This model';
+    const mb = (sizeBytes / 1024 / 1024).toFixed(1);
+    toast.error(`This image is ${mb} MB. ${modelName} accepts images up to ${maxSizeMB} MB — use a smaller file or switch models.`);
+  };
 
   /* ── Mode switch with image preservation ── */
 
@@ -50,12 +58,12 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
 
   /* ── Slot operations ── */
 
-  const setSlot = (slot: number, url: string, name?: string, coverUrl?: string) => {
+  const setSlot = (slot: number, url: string, name?: string, coverUrl?: string, sizeBytes?: number) => {
     const existing = images.find(i => i.slot === slot);
     if (existing) {
-      onChange({ images: images.map(i => i.slot === slot ? { ...i, url, name, coverUrl } : i) });
+      onChange({ images: images.map(i => i.slot === slot ? { ...i, url, name, coverUrl, sizeBytes } : i) });
     } else {
-      onChange({ images: [...images, { url, slot, name, coverUrl }] });
+      onChange({ images: [...images, { url, slot, name, coverUrl, sizeBytes }] });
     }
   };
 
@@ -68,10 +76,10 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
     }
   };
 
-  const addRef = (url: string, name?: string, coverUrl?: string) => {
+  const addRef = (url: string, name?: string, coverUrl?: string, sizeBytes?: number) => {
     if (filled.length >= caps.maxImages) return;
     const nextSlot = images.length;
-    onChange({ images: [...images, { url, slot: nextSlot, name, coverUrl }] });
+    onChange({ images: [...images, { url, slot: nextSlot, name, coverUrl, sizeBytes }] });
   };
 
   /* ── Render ── */
@@ -104,8 +112,10 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
               sub={uploadSub}
               name={frame1?.name}
               slotId="video-create.frame1"
+              maxSizeBytes={maxSizeBytes}
+              onReject={rejectOversize}
               onClear={() => clearSlot(0)}
-              onAsset={(a) => setSlot(0, a.src, a.name || a.id, a.coverSrc)}
+              onAsset={(a) => setSlot(0, a.src, a.name || a.id, a.coverSrc, a.sizeBytes)}
             />
             <UploadZone
               image={frame2?.coverUrl || frame2?.url || null}
@@ -113,8 +123,10 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
               sub={uploadSub}
               name={frame2?.name}
               slotId="video-create.frame2"
+              maxSizeBytes={maxSizeBytes}
+              onReject={rejectOversize}
               onClear={() => clearSlot(1)}
-              onAsset={(a) => setSlot(1, a.src, a.name || a.id, a.coverSrc)}
+              onAsset={(a) => setSlot(1, a.src, a.name || a.id, a.coverSrc, a.sizeBytes)}
             />
           </div>
           <div className="upload__divider"><span>or</span></div>
@@ -136,6 +148,8 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
           onClear={clearSlot}
           formats={formats}
           maxSizeMB={maxSizeMB}
+          maxSizeBytes={maxSizeBytes}
+          onReject={rejectOversize}
           onBrowseActors={() => openActorPicker(-1)}
         />
       )}
@@ -163,32 +177,21 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
 /* ── Refs Mode ── */
 
 function RefsMode({
-  images, filled, atCap, maxImages, onAdd, onClear, formats, maxSizeMB, onBrowseActors,
+  images, filled, atCap, maxImages, onAdd, onClear, formats, maxSizeMB, maxSizeBytes, onReject, onBrowseActors,
 }: {
   images: UploadedImage[];
   filled: UploadedImage[];
   atCap: boolean;
   maxImages: number;
-  onAdd: (url: string, name?: string, coverUrl?: string) => void;
+  onAdd: (url: string, name?: string, coverUrl?: string, sizeBytes?: number) => void;
   onClear: (slot: number) => void;
   formats: string;
   maxSizeMB: number;
+  maxSizeBytes: number;
+  onReject: (file: { sizeBytes: number; name: string }) => void;
   onBrowseActors: () => void;
 }) {
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleFiles = useCallback((files: FileList) => {
-    for (const file of Array.from(files)) {
-      const url = URL.createObjectURL(file);
-      onAdd(url, file.name);
-    }
-  }, [onAdd]);
-
-  const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) handleFiles(e.target.files);
-    e.target.value = '';
-  };
 
   return (
     <>
@@ -221,7 +224,9 @@ function RefsMode({
           label="Drop reference images"
           sub={<>{formats} up to {maxSizeMB}MB &middot; <span className="upload__link">browse</span> or drag from your assets &middot; {filled.length} / {maxImages} images</>}
           slotId="video-create.ref"
-          onAsset={(a) => onAdd(a.src, a.name || a.id, a.coverSrc)}
+          maxSizeBytes={maxSizeBytes}
+          onReject={onReject}
+          onAsset={(a) => onAdd(a.src, a.name || a.id, a.coverSrc, a.sizeBytes)}
           onBrowseActors={onBrowseActors}
         />
       ) : (

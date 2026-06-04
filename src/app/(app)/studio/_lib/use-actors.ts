@@ -3,6 +3,7 @@
 import useSWR from 'swr';
 import { useCallback, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
+import { uploadActorImage } from '@/app/(app)/studio/_lib/upload-media';
 import type { Actor } from '@/app/(app)/studio/_components/modal/ActorPickerModal';
 
 export interface UserActor {
@@ -72,13 +73,19 @@ export function useActors() {
   const uploadActor = useCallback(async (file: File, name?: string) => {
     if (!workspaceId) return;
 
-    const form = new FormData();
-    form.append('file', file);
-    form.append('workspace_id', workspaceId);
-    if (name) form.append('name', name);
+    // Upload bytes browser-direct to the public `actors` bucket (bypasses Vercel's ~4.5MB body limit),
+    // then record via a tiny JSON POST — the server downloads to make the cover and insert the row.
+    const storage_path = await uploadActorImage(file, workspaceId);
 
-    const res = await fetch('/api/user-actors', { method: 'POST', body: form });
-    if (!res.ok) throw new Error('Upload failed');
+    const res = await fetch('/api/user-actors', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ storage_path, name: name ?? null }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to save actor');
+    }
 
     mutate();
   }, [workspaceId, mutate]);

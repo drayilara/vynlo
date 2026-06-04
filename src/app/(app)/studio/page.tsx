@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { Asset } from './_lib/types';
+import type { Asset, VideoModel } from './_lib/types';
 import type { JobRow } from '@/lib/job-engine/types';
 import { useStudio } from './_lib/studio-context';
 import { useAssetPipe } from './_lib/use-asset-pipe';
@@ -21,7 +21,7 @@ import { LIPSYNC_MAX_AUDIO, getCompatibleModelIds } from './_lib/lipsync-constra
 import { Modal, ModalTitle } from './_components/ui/Modal';
 import { AudioModelMismatchModal } from './_components/modal/AudioModelMismatchModal';
 import { DraftQualityMismatchModal } from './_components/modal/DraftQualityMismatchModal';
-import { getModelCaps } from './_lib/video-utils';
+import { getModelCaps, VIDEO_MODEL_NAMES } from './_lib/video-utils';
 import { useToast } from '@/lib/toast';
 import { refreshWalletCache } from './_lib/use-wallet';
 import { useStudioFormStore } from '@/lib/stores/studio-form-store';
@@ -269,6 +269,16 @@ export default function StudioPage() {
           return;
         }
 
+        // Backstop: a locally-added image may now exceed the cap if the user switched to a stricter model.
+        const imgCapBytes = videoCaps.imageConstraints.maxSizeMB * 1024 * 1024;
+        const oversized = f.videoCreate.images.find(i => i.url && i.sizeBytes && i.sizeBytes > imgCapBytes);
+        if (oversized) {
+          const mb = (oversized.sizeBytes! / 1024 / 1024).toFixed(1);
+          const modelName = VIDEO_MODEL_NAMES[modelId as VideoModel] ?? 'This model';
+          showToast(`${modelName} accepts images up to ${videoCaps.imageConstraints.maxSizeMB} MB, but "${oversized.name ?? 'an image'}" is ${mb} MB. Remove it or switch models.`, 'error');
+          return;
+        }
+
         payload = await buildVideoCreatePayload(modelId, f.videoCreate);
       } else {
         return; // unknown tool — bail
@@ -329,6 +339,10 @@ export default function StudioPage() {
             }),
         ),
       );
+    } catch (err) {
+      console.error('[generate] failed', err);
+      const msg = err instanceof Error ? err.message : 'Something went wrong. Please try again.';
+      showToast(msg, 'error');
     } finally {
       setSubmitting(false);
     }

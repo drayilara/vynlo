@@ -22,9 +22,13 @@ interface UploadZoneProps {
   contain?: boolean;
   onBrowseActors?: () => void;
   uploadFirst?: boolean;
+  /** Reject local files larger than this many bytes (e.g. a model's input cap). */
+  maxSizeBytes?: number;
+  /** Called when a local file is rejected for exceeding maxSizeBytes. Parent shows the message. */
+  onReject?: (file: { sizeBytes: number; name: string }) => void;
 }
 
-export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, contain, onBrowseActors, uploadFirst }: UploadZoneProps) {
+export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, contain, onBrowseActors, uploadFirst, maxSizeBytes, onReject }: UploadZoneProps) {
   const [dragState, setDragState] = useState<'accept' | 'reject' | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const dragDepthRef = useRef(0);
@@ -34,14 +38,23 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
     fileInputRef.current?.click();
   }, []);
 
+  // Validate a locally-selected file against the size cap, then emit or reject.
+  const acceptFile = useCallback((file: File, fallbackName: string) => {
+    if (!onAsset) return;
+    if (maxSizeBytes && file.size > maxSizeBytes) {
+      onReject?.({ sizeBytes: file.size, name: file.name || fallbackName });
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    onAsset({ id: file.name || fallbackName, src: url, kind: 'image', name: file.name || fallbackName, sizeBytes: file.size });
+  }, [onAsset, maxSizeBytes, onReject]);
+
   const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !onAsset) return;
-    const url = URL.createObjectURL(file);
-    onAsset({ id: file.name, src: url, kind: 'image', name: file.name });
+    if (file) acceptFile(file, file.name);
     // Reset so same file can be re-selected
     e.target.value = '';
-  }, [onAsset]);
+  }, [acceptFile]);
 
   useEffect(() => {
     if (image || !onAsset) return;
@@ -53,12 +66,11 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
       e.preventDefault();
       const file = item.getAsFile();
       if (!file) return;
-      const url = URL.createObjectURL(file);
-      onAsset({ id: file.name || 'pasted-image', src: url, kind: 'image', name: file.name || 'Pasted image' });
+      acceptFile(file, 'Pasted image');
     };
     document.addEventListener('paste', handler);
     return () => document.removeEventListener('paste', handler);
-  }, [image, onAsset]);
+  }, [image, onAsset, acceptFile]);
 
   const handleDragEnter = (e: React.DragEvent) => {
     e.preventDefault();
@@ -96,9 +108,8 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
 
     // Native file drop (from OS file explorer)
     const file = e.dataTransfer.files?.[0];
-    if (file && file.type.startsWith('image/') && onAsset) {
-      const url = URL.createObjectURL(file);
-      onAsset({ id: file.name, src: url, kind: 'image', name: file.name });
+    if (file && file.type.startsWith('image/')) {
+      acceptFile(file, file.name);
     }
   };
 

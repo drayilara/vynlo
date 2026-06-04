@@ -10,19 +10,15 @@ import { Icon } from '@/app/(app)/studio/_components/ui/Icon';
 import { useUploads } from '@/app/(app)/studio/_lib/use-uploads';
 import { useAssetPipe } from '@/app/(app)/studio/_lib/use-asset-pipe';
 import { downloadAsset } from '@/app/(app)/studio/_lib/asset-utils';
-import { getWorkspaceId } from '@/app/(app)/studio/_lib/workspace';
+import { useImageUpload } from '@/app/(app)/studio/_lib/use-image-upload';
 import type { Asset } from '@/app/(app)/studio/_lib/types';
-
-const ACCEPTED_TYPES = ['image/png', 'image/jpeg'];
-const MAX_SIZE = 50 * 1024 * 1024; // 50MB
-const ACCEPT_STR = '.png,.jpg,.jpeg';
 
 export default function UploadsPage() {
   const { uploads, loading, mutate } = useUploads();
   const pipeAsset = useAssetPipe();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const { uploadFiles, uploading, ACCEPT_STR } = useImageUpload(mutate);
   const dragDepth = useRef(0);
 
   // Modal state
@@ -47,30 +43,6 @@ export default function UploadsPage() {
   const visibleAssets = effectiveIsolated ? assets.filter(a => selected.has(a.id)) : assets;
 
   // ── Upload logic ──
-
-  const uploadFiles = useCallback(async (files: FileList | File[]) => {
-    const valid = Array.from(files).filter(f => {
-      if (!ACCEPTED_TYPES.includes(f.type)) return false;
-      if (f.size > MAX_SIZE) return false;
-      return true;
-    });
-    if (valid.length === 0) return;
-
-    setUploading(true);
-    try {
-      const wsId = await getWorkspaceId();
-      await Promise.all(valid.map(async (file) => {
-        const fd = new FormData();
-        fd.append('file', file);
-        fd.append('type', 'image');
-        fd.append('workspace_id', wsId);
-        await fetch('/api/upload', { method: 'POST', body: fd });
-      }));
-      await mutate();
-    } finally {
-      setUploading(false);
-    }
-  }, [mutate]);
 
   const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.length) {

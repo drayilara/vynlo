@@ -6,12 +6,8 @@ import { HistoryItem } from '@/app/(app)/studio/_components/output/HistoryItem';
 import { AssetModal } from '@/app/(app)/studio/_components/modal/AssetModal';
 import { useUploads } from '@/app/(app)/studio/_lib/use-uploads';
 import { useAssetPipe } from '@/app/(app)/studio/_lib/use-asset-pipe';
-import { getWorkspaceId } from '@/app/(app)/studio/_lib/workspace';
+import { useImageUpload } from '@/app/(app)/studio/_lib/use-image-upload';
 import type { Asset } from '@/app/(app)/studio/_lib/types';
-
-const ACCEPTED_TYPES = ['image/png', 'image/jpeg'];
-const MAX_SIZE = 50 * 1024 * 1024;
-const ACCEPT_STR = '.png,.jpg,.jpeg';
 
 interface UploadsViewProps {
   onSaveAsActor?: (asset: Asset) => void;
@@ -21,29 +17,8 @@ export function UploadsView({ onSaveAsActor }: UploadsViewProps) {
   const { uploads, loading, mutate } = useUploads();
   const pipeAsset = useAssetPipe();
   const [openItem, setOpenItem] = React.useState<Asset | null>(null);
-  const [uploading, setUploading] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-  const uploadFiles = React.useCallback(async (files: FileList | File[]) => {
-    const valid = Array.from(files).filter(f =>
-      ACCEPTED_TYPES.includes(f.type) && f.size <= MAX_SIZE,
-    );
-    if (valid.length === 0) return;
-    setUploading(true);
-    try {
-      const wsId = await getWorkspaceId();
-      await Promise.all(valid.map(async (file) => {
-        const fd = new FormData();
-        fd.append('file', file);
-        fd.append('type', 'image');
-        fd.append('workspace_id', wsId);
-        await fetch('/api/upload', { method: 'POST', body: fd });
-      }));
-      await mutate();
-    } finally {
-      setUploading(false);
-    }
-  }, [mutate]);
+  const { uploadFiles, uploading, ACCEPT_STR } = useImageUpload(mutate);
 
   const assets: Asset[] = uploads.map(u => ({
     id: u.id,

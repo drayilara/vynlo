@@ -226,7 +226,7 @@ export function validateVideoForm(state: VideoCreateState): ValidationError[] {
   return errors;
 }
 
-const VIDEO_MODEL_NAMES: Record<VideoModel, string> = {
+export const VIDEO_MODEL_NAMES: Record<VideoModel, string> = {
   veo3: 'Veo 3.1',
   kling3: 'Kling 3.0',
   seedance2: 'Seedance 2.0',
