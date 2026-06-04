@@ -48,7 +48,7 @@ export function HomeView({ displayName, hasAssets, loading, onCreateFirstAd, onC
                   onClick={onCreateFirstAd}
                 >
                   <Icon name="auto_awesome" />
-                  <span>Start here</span>
+                  <span>Create your first Ad</span>
                 </button>
               )}
             </div>

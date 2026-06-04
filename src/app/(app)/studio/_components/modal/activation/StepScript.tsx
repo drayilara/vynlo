@@ -14,7 +14,6 @@ interface StepScriptProps {
 export function StepScript({ value, onChange, loading, onRegenerate }: StepScriptProps) {
   return (
     <div>
-      <div className="activation__label">Step 3 of 4</div>
       <div className="activation__title">Your script</div>
       <div className="activation__subtitle">
         We&apos;ve written one for you. Edit it or generate a new version.

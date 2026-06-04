@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useCallback } from 'react';
+import { useRef, useState, useCallback, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Icon } from '../../ui/Icon';
 import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
@@ -21,6 +21,8 @@ export function StepUpload({ value, onChange, onUploadStart }: StepUploadProps) 
   const { isMobile } = useStudio();
   const fileRef = useRef<HTMLInputElement>(null);
   const blobUrlRef = useRef<string | null>(null);
+  const dragDepthRef = useRef(0);
+  const [dragging, setDragging] = useState(false);
 
   // Don't revoke blob URL on unmount — StepUpload unmounts when switching steps,
   // but the blob URL is still needed if the user navigates back.
@@ -48,8 +50,37 @@ export function StepUpload({ value, onChange, onUploadStart }: StepUploadProps) 
     onUploadStart(promise);
   }, [onChange, onUploadStart]);
 
+  useEffect(() => {
+    if (value) return; // already have an image; ignore paste
+    const handler = (e: ClipboardEvent) => {
+      if (e.defaultPrevented) return;
+      const item = Array.from(e.clipboardData?.items || [])
+        .find(i => i.type.startsWith('image/'));
+      if (!item) return;
+      e.preventDefault();
+      const file = item.getAsFile();
+      if (file) handleFile(file);
+    };
+    document.addEventListener('paste', handler);
+    return () => document.removeEventListener('paste', handler);
+  }, [value, handleFile]);
+
+  const handleDragEnter = useCallback((e: React.DragEvent) => {
+    if (value) return;
+    e.preventDefault();
+    dragDepthRef.current += 1;
+    setDragging(true);
+  }, [value]);
+
+  const handleDragLeave = useCallback(() => {
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setDragging(false);
+  }, []);
+
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
+    dragDepthRef.current = 0;
+    setDragging(false);
     const file = e.dataTransfer.files[0];
     if (file) handleFile(file);
   }, [handleFile]);
@@ -71,12 +102,14 @@ export function StepUpload({ value, onChange, onUploadStart }: StepUploadProps) 
 
   return (
     <div>
-      <div className="activation__label">Step 1 of 4</div>
       <div className="activation__title">Drop your product</div>
+      <div className="activation__subtitle">Upload a clear photo of the product you want to advertise.</div>
       <div
-        className={`activation__drop-zone${value ? ' activation__drop-zone--filled' : ''}`}
+        className={`activation__drop-zone${value ? ' activation__drop-zone--filled' : ''}${dragging && !value ? ' activation__drop-zone--drag' : ''}`}
         onClick={() => !value && fileRef.current?.click()}
+        onDragEnter={handleDragEnter}
         onDragOver={e => e.preventDefault()}
+        onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
         {value ? (
@@ -91,8 +124,16 @@ export function StepUpload({ value, onChange, onUploadStart }: StepUploadProps) 
             <div className="activation__upload-icon">
               <Icon name="cloud_upload" />
             </div>
-            <div className="activation__drop-text">{isMobile ? 'Tap to upload your product image' : 'Drag & drop your product image'}</div>
-            <div className="activation__drop-hint">PNG, JPG or WebP · up to 35MB</div>
+            <div className="activation__drop-text">
+              {dragging
+                ? 'Drop to upload'
+                : isMobile
+                  ? 'Tap to upload your product'
+                  : <>Drag &amp; drop or <span className="upload__link">browse</span></>}
+            </div>
+            {!dragging && (
+              <div className="activation__drop-hint">PNG &middot; JPG &middot; WebP &middot; up to 35MB</div>
+            )}
           </>
         )}
       </div>

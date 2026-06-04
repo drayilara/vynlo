@@ -43,7 +43,6 @@ export function StepGenerate({ images, value, onChange, generating, pendingCount
 
   return (
     <div>
-      <div className="activation__label">Step 4 of 4</div>
       {pendingCount > 0 ? (
         <>
           <div className="activation__title">Creating your ad images...</div>

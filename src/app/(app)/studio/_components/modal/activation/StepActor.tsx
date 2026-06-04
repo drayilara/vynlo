@@ -40,40 +40,42 @@ export function StepActor({ actors, value, onChange, onSeeAll }: StepActorProps)
   }, [previewActor, onChange]);
 
   return (
-    <div>
-      <div className="activation__label">Step 2 of 4</div>
+    <div className="activation__actor-step">
       <div className="activation__title">Pick your creator</div>
-      <div className="activation__actor-grid">
-        {actors.map((actor, i) => {
-          const selected = value?.id === actor.id;
-          const imgSrc = actor.cover_url || actor.image_url;
-          return (
-            <div
-              key={actor.id}
-              className={`activation__actor-card${selected ? ' activation__actor-card--selected' : ''}`}
-              onClick={() => onChange({ id: actor.id, image_url: actor.image_url, name: actor.name })}
-            >
-              <div className="activation__actor-avatar">
-                <img src={imgSrc} alt={actor.name} loading="lazy" />
-                <button
-                  type="button"
-                  className="activation__actor-expand"
-                  onClick={(e) => { e.stopPropagation(); setPreviewIdx(i); }}
-                  title="Preview"
-                >
-                  <Icon name="open_in_full" />
-                </button>
+      <div className="activation__subtitle">Choose the creator who&apos;ll present your product on camera.</div>
+      <div className="activation__actor-area">
+        <div className="activation__actor-grid">
+          {actors.map((actor, i) => {
+            const selected = value?.id === actor.id;
+            const imgSrc = actor.cover_url || actor.image_url;
+            return (
+              <div
+                key={actor.id}
+                className={`activation__actor-card${selected ? ' activation__actor-card--selected' : ''}`}
+                onClick={() => onChange({ id: actor.id, image_url: actor.image_url, name: actor.name })}
+              >
+                <div className="activation__actor-avatar">
+                  <img src={imgSrc} alt={actor.name} loading="lazy" />
+                  <button
+                    type="button"
+                    className="activation__actor-expand"
+                    onClick={(e) => { e.stopPropagation(); setPreviewIdx(i); }}
+                    title="Preview"
+                  >
+                    <Icon name="open_in_full" />
+                  </button>
+                </div>
+                <div className="activation__actor-name">{capitalize(actor.name)}</div>
               </div>
-              <div className="activation__actor-name">{capitalize(actor.name)}</div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
 
-      <div className="activation__see-all">
-        <button type="button" className="activation__see-all-btn" onClick={onSeeAll}>
-          See all actors <Icon name="arrow_forward" />
-        </button>
+        <div className="activation__see-all">
+          <button type="button" className="activation__see-all-btn" onClick={onSeeAll}>
+            See all actors <Icon name="arrow_forward" />
+          </button>
+        </div>
       </div>
 
       <ImagePreviewModal

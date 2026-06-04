@@ -494,7 +494,12 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
 
       <div className="activation__header">
         {renderDots()}
-        <h2 className="activation__heading">4 steps to your first creative</h2>
+        <div className="activation__counter">
+          <span key={state.step} className="activation__counter-current">
+            {String(Math.min(state.step, 4)).padStart(2, '0')}
+          </span>
+          <span className="activation__counter-total">/ 04</span>
+        </div>
       </div>
 
       <div className="activation__body">
@@ -507,7 +512,6 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
         ) : state.step === 2 ? (
           state.scriptLoading ? (
             <div>
-              <div className="activation__label">Step 2 of 4</div>
               <div className="activation__title">Writing your script...</div>
               <div className="activation__subtitle">
                 Analyzing your product and actor to craft the perfect direction.

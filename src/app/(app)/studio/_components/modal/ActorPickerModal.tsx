@@ -215,7 +215,7 @@ export function ActorPickerModal({
 
   return (
     <>
-    <Modal open={open} onOpenChange={onOpenChange} width={920}>
+    <Modal open={open} onOpenChange={onOpenChange} width={1240}>
       <div className="actor-picker">
         <div className="actor-picker__header">
           <ModalTitle className="actor-picker__title">Browse actors</ModalTitle>
