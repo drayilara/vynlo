@@ -49,6 +49,16 @@ export const LandingVideo = memo(function LandingVideo({
     }
   }, [src]);
 
+  const handleRestart = useCallback(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = 0;
+    v.muted = false;
+    setMuted(false);
+    document.dispatchEvent(new CustomEvent("vynlo-video-unmute", { detail: src }));
+    v.play().catch(() => {});
+  }, [src]);
+
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     setPrefersReducedMotion(mq.matches);
@@ -122,7 +132,8 @@ export const LandingVideo = memo(function LandingVideo({
             playsInline
             preload={lazy ? "metadata" : "auto"}
             aria-label={alt}
-            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            onClick={handleRestart}
+            style={{ width: "100%", height: "100%", objectFit: "cover", cursor: "pointer" }}
           />
           <button
             onClick={toggleMute}

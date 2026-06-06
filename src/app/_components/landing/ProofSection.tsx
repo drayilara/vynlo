@@ -8,9 +8,9 @@ import { SHOWCASE_VIDEOS, videoUrl, posterUrl } from "./video-config";
 const PROOF_CARDS = [
   { video: videoUrl("podcast-perfume-ad"), poster: posterUrl("podcast-perfume-ad") },
   { video: videoUrl("omni-landing"), poster: posterUrl("omni-landing") },
-  { video: videoUrl("seedance-skin-ointment"), poster: posterUrl("seedance-skin-ointment") },
+  { video: videoUrl("ialoset"), poster: posterUrl("ialoset") },
+  { video: videoUrl("supplement"), poster: posterUrl("supplement") },
   { video: videoUrl("vynlo-roller"), poster: posterUrl("vynlo-roller") },
-  { video: videoUrl("eyeliner"), poster: posterUrl("eyeliner") },
 ];
 
 /* Card dimensions — every card occupies the SAME slot width in the track
@@ -44,13 +44,18 @@ const ProofCard = memo(function ProofCard({ video, poster, featured, nearFeature
   // Enforce mute on non-featured cards (kills ghost/clone audio).
   // When becoming featured with audio mode on, unmute this one.
   useEffect(() => {
-    if (!videoRef.current) return;
-    if (featured && proofAudioActive) {
-      videoRef.current.muted = false;
-      setMuted(false);
-      document.dispatchEvent(new CustomEvent("vynlo-video-unmute", { detail: video }));
-    } else if (!featured) {
-      videoRef.current.muted = true;
+    const v = videoRef.current;
+    if (!v) return;
+    if (featured) {
+      v.currentTime = 0;
+      if (proofAudioActive) {
+        v.muted = false;
+        setMuted(false);
+        document.dispatchEvent(new CustomEvent("vynlo-video-unmute", { detail: video }));
+      }
+      v.play().catch(() => {});
+    } else {
+      v.muted = true;
       setMuted(true);
     }
   }, [featured, video]);

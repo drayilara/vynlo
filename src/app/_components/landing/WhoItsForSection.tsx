@@ -252,6 +252,16 @@ export default function WhoItsForSection() {
         <h2 className="lp-h2 font-display font-bold text-[40px] md:text-[64px] leading-none tracking-[-0.03em] mt-3.5 text-[var(--fg)]">
           We are built for Ecom
         </h2>
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <span className="inline-flex items-center gap-2 bg-[var(--surface-low)] border border-[var(--border-default)] rounded-full px-5 py-3">
+            <img src="/meta.svg" alt="" className="h-5 md:h-6 w-auto brightness-0 invert" />
+            <span className="font-display font-bold text-[var(--fg)] text-base md:text-lg leading-none">Meta</span>
+          </span>
+          <span className="inline-flex items-center gap-2 bg-[var(--surface-low)] border border-[var(--border-default)] rounded-full px-5 py-3">
+            <img src="/tiktok-shop.svg" alt="" className="h-5 md:h-6 w-auto brightness-0 invert" />
+            <span className="font-display font-bold text-[var(--fg)] text-base md:text-lg leading-none">TikTok Shop</span>
+          </span>
+        </div>
       </div>
 
       {/* Persona block — Ecom brands only */}
