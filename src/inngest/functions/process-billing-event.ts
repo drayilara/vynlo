@@ -48,6 +48,13 @@ export const processBillingEvent = inngest.createFunction(
       })
     }
 
+    if (result && 'subscribed' in result) {
+      await step.sendEvent('notify-loops-subscribed', {
+        name: 'loops/user.subscribed',
+        data: result.subscribed,
+      })
+    }
+
     await step.run('mark-processed', async () => {
       await db
         .from('billing_events')

@@ -235,6 +235,8 @@ async function handleSubscriptionOrder(event: PolarOrderEvent, workspaceId: stri
     externalId: workspaceId,
   }, { value: planPrice, currency: 'USD', content_name: `${meta.plan}_${meta.interval}` },
     undefined, `subscribe:${sub.id}`)
+
+  return { subscribed: { email: event.data.customer.email, plan: meta.plan } }
 }
 
 // ── Renewal order ──
