@@ -22,6 +22,7 @@ import { Modal, ModalTitle } from './_components/ui/Modal';
 import { AudioModelMismatchModal } from './_components/modal/AudioModelMismatchModal';
 import { DraftQualityMismatchModal } from './_components/modal/DraftQualityMismatchModal';
 import { getModelCaps, VIDEO_MODEL_NAMES } from './_lib/video-utils';
+import { resolveImageModel } from './_lib/model-config';
 import { useToast } from '@/lib/toast';
 import { refreshWalletCache } from './_lib/use-wallet';
 import { useStudioFormStore } from '@/lib/stores/studio-form-store';
@@ -234,12 +235,12 @@ export default function StudioPage() {
       let payload: Record<string, unknown>;
 
       if (media === 'image' && editTool === 'create') {
-        modelId = f.imageCreate.model === 'auto' ? 'nano-banana-2' : f.imageCreate.model;
+        modelId = resolveImageModel(f.imageCreate.model);
         tool = 'image.create';
         prompt = f.imageCreate.prompt;
         payload = buildImageCreatePayload(modelId, f.imageCreate);
       } else if (media === 'image' && editTool === 'remix') {
-        modelId = f.remix.model === 'auto' ? 'nano-banana-2' : f.remix.model;
+        modelId = resolveImageModel(f.remix.model);
         tool = 'image.remix';
         prompt = f.remix.prompt;
         payload = await buildRemixPayload(modelId, f.remix);
@@ -382,8 +383,8 @@ export default function StudioPage() {
     if (media === 'image') {
       const ctrl = editTool === 'remix' ? f.remix.controls : f.imageCreate.controls;
       const mid = editTool === 'remix'
-        ? (f.remix.model === 'auto' ? 'nano-banana-2' : f.remix.model)
-        : (f.imageCreate.model === 'auto' ? 'nano-banana-2' : f.imageCreate.model);
+        ? resolveImageModel(f.remix.model)
+        : resolveImageModel(f.imageCreate.model);
       cost = getCreditCost(mid, editTool === 'remix' ? 'image.remix' : 'image.create', { resolution: ctrl.resolution as string, quality: ctrl.quality as string });
     } else if (editTool === 'create') {
       cost = getCreditCost(f.videoCreate.model || 'seedance2', 'video', { quality: f.videoCreate.quality, draft: f.videoCreate.draftMode, duration: f.videoCreate.duration, firstVideo: isFirstVideo });

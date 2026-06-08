@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useStudio } from './studio-context';
 import { useStudioFormStore } from '@/lib/stores/studio-form-store';
 import { USE_IN_TOOL_ROUTES } from './asset-pipe-config';
+import { getModelConfig, resolveImageModel } from './model-config';
+import { addVideoImage } from './video-utils';
+import { toast } from '@/lib/toast';
 import type { Asset } from './types';
 
 /**
@@ -25,11 +28,27 @@ export function useAssetPipe() {
     setMedia(route.media);
     storeSetTool(route.media, route.editTool || null);
 
-    if (route.field === 'images') {
-      storePatchForm(route.formKey, { images: [{ url: asset.src, name: asset.name || asset.id, slot: 0 }] });
-    } else if (route.field === 'sources') {
-      storePatchForm(route.formKey, { sources: [asset.src] });
+    const forms = useStudioFormStore.getState().forms;
+
+    if (route.field === 'sources') {
+      // Edit Image (remix): append to the sources array, capped at the model's max.
+      const f = forms.remix;
+      const maxImages = getModelConfig(resolveImageModel(f.model), 'image.edit')?.inputs?.[0]?.max ?? 8;
+      const sources = f.sources ?? [];
+      if (sources.length >= maxImages) {
+        toast.error(`You can add up to ${maxImages} reference images for this model.`);
+      } else {
+        storePatchForm('remix', { sources: [...sources, asset.src] });
+      }
+    } else if (route.field === 'images') {
+      // Create video: append respecting frames/refs mode + the per-model cap.
+      const result = addVideoImage(forms.videoCreate, {
+        url: asset.src, name: asset.name || asset.id, coverUrl: asset.coverSrc, slot: 0,
+      });
+      if ('error' in result) toast.error(result.error);
+      else storePatchForm('videoCreate', result);
     } else {
+      // Lipsync actor (single value) — replace.
       storePatchForm(route.formKey, { [route.field]: asset.src, sourceName: asset.name });
     }
 

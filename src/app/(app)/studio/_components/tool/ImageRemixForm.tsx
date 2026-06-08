@@ -10,7 +10,7 @@ const ActorPickerModal = dynamic(
   { ssr: false }
 );
 import { ImagePreviewModal } from '../ui/ImagePreviewModal';
-import { getModelConfig, getModelDefaults, getModelsForCapability } from '@/app/(app)/studio/_lib/model-config';
+import { getModelConfig, getModelDefaults, getModelsForCapability, resolveImageModel, DEFAULT_IMAGE_MODEL } from '@/app/(app)/studio/_lib/model-config';
 import { FieldLabel } from '../ui/FieldLabel';
 import { RichPicker } from '../ui/RichPicker';
 import type { RichPickerOption } from '@/app/(app)/studio/_lib/types';
@@ -49,8 +49,7 @@ export function ImageRemixForm({ state, set }: ImageRemixFormProps) {
   const { systemActors, userActors, favoriteIds, toggleFavorite, uploadActor, deleteActor, renameActor } = useActors();
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
 
-  const effectiveModel = state.model === 'auto' ? 'nano-banana-2' : state.model;
-  const config = getModelConfig(effectiveModel, 'image.edit');
+  const config = getModelConfig(resolveImageModel(state.model), 'image.edit');
   const maxChars = config?.prompt_limits?.max_chars;
   const charCount = state.prompt.length;
   const inputConfig = config?.inputs?.[0];
@@ -69,7 +68,7 @@ export function ImageRemixForm({ state, set }: ImageRemixFormProps) {
 
   const handleModelChange = (modelId: string) => {
     if (modelId === 'auto') {
-      set({ model: 'auto', controls: getModelDefaults('nano-banana-2', 'image.edit') });
+      set({ model: 'auto', controls: getModelDefaults(DEFAULT_IMAGE_MODEL, 'image.edit') });
     } else {
       set({ model: modelId, controls: getModelDefaults(modelId, 'image.edit') });
     }

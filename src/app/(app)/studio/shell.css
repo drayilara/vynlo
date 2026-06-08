@@ -3809,6 +3809,9 @@ body[data-resizing="true"] .output { pointer-events: none; }
 .rail-action--download {
   grid-column: 1 / -1;
 }
+.rail-action--full {
+  grid-column: 1 / -1;
+}
 .rail-actions__sep {
   grid-column: 1 / -1;
   height: 1px;

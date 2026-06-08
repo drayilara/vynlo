@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { ImageCreateState } from '@/app/(app)/studio/_lib/types';
-import { getModelConfig, getModelDefaults, getModelsForCapability } from '@/app/(app)/studio/_lib/model-config';
+import { getModelConfig, getModelDefaults, getModelsForCapability, resolveImageModel, DEFAULT_IMAGE_MODEL } from '@/app/(app)/studio/_lib/model-config';
 import { FieldLabel } from '../ui/FieldLabel';
 import { RichPicker } from '../ui/RichPicker';
 import type { RichPickerOption } from '@/app/(app)/studio/_lib/types';
@@ -37,9 +37,7 @@ const PICKER_OPTIONS = buildPickerOptions();
 export function ImageCreateForm({ state, set }: ImageCreateFormProps) {
   const [expanded, setExpanded] = useState(false);
 
-  // For auto, use the first model's config as representative
-  const effectiveModel = state.model === 'auto' ? 'nano-banana-2' : state.model;
-  const config = getModelConfig(effectiveModel, 'image.create');
+  const config = getModelConfig(resolveImageModel(state.model), 'image.create');
   const maxChars = config?.prompt_limits?.max_chars;
   const charCount = state.prompt.length;
 
@@ -54,8 +52,7 @@ export function ImageCreateForm({ state, set }: ImageCreateFormProps) {
 
   const handleModelChange = (modelId: string) => {
     if (modelId === 'auto') {
-      // Use nano-banana-2 defaults for auto
-      set({ model: 'auto', controls: getModelDefaults('nano-banana-2', 'image.create') });
+      set({ model: 'auto', controls: getModelDefaults(DEFAULT_IMAGE_MODEL, 'image.create') });
     } else {
       set({ model: modelId, controls: getModelDefaults(modelId, 'image.create') });
     }

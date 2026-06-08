@@ -48,6 +48,14 @@ export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, 
   const prompt = item.prompt || '';
   const useInOptions = getUseInOptions(item.kind);
 
+  // Rail layout: the image-edit tool gets a full-width button below the grid;
+  // everything else sits in the grid, with the primary tool ordered first.
+  const editToolId = useInOptions.find(t => USE_IN_TOOL_ROUTES[t].media === 'image');
+  const gridOptions = useInOptions.filter(t => t !== editToolId);
+  const orderedGrid = primaryToolId
+    ? [primaryToolId, ...gridOptions.filter(t => t !== primaryToolId)]
+    : gridOptions;
+
   const handleCopy = () => {
     if (!prompt) return;
     navigator.clipboard.writeText(prompt).then(() => {
@@ -247,10 +255,7 @@ export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, 
           </div>
 
           <div className="modal__rail-actions">
-            {(primaryToolId
-              ? [primaryToolId, ...useInOptions.filter(t => t !== primaryToolId)]
-              : useInOptions
-            ).map((toolId) => {
+            {orderedGrid.map((toolId) => {
               const route = USE_IN_TOOL_ROUTES[toolId];
               const isPrimary = toolId === primaryToolId;
               return (
@@ -264,6 +269,16 @@ export function AssetModal({ item, allItems, onClose, onNavigate, onUseAssetIn, 
                 </button>
               );
             })}
+            {editToolId && (
+              <button
+                key={editToolId}
+                className="rail-action rail-action--full"
+                type="button"
+                onClick={() => { onUseAssetIn?.(item, editToolId); onClose(); }}
+              >
+                <Icon name={USE_IN_TOOL_ROUTES[editToolId].icon} /> {USE_IN_TOOL_ROUTES[editToolId].label}
+              </button>
+            )}
             {useInOptions.length > 0 && <div className="rail-actions__sep" />}
             <button className={'rail-action rail-action--download' + (!primaryToolId ? ' rail-action--primary' : '')} type="button" onClick={() => downloadAsset(item)}><Icon name="download" /> Download</button>
             <button className="rail-action rail-action--danger" type="button" onClick={() => setPendingDelete(true)}><Icon name="delete" /> Delete</button>

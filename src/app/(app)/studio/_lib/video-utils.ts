@@ -137,6 +137,46 @@ export function filledImages(images: UploadedImage[]): UploadedImage[] {
   return images.filter(i => !!i.url);
 }
 
+/**
+ * Pure pipe-in placement policy: where a single asset lands when added to the
+ * Create-video form. Mirrors the frames-vs-refs semantics — fill first frame,
+ * then last frame, then (for multi-ref models) flip to refs mode and keep
+ * accumulating up to the model cap. Returns a form patch or a cap-rejection error.
+ */
+export function addVideoImage(
+  current: Pick<VideoCreateState, 'images' | 'imageMode' | 'model'>,
+  img: UploadedImage,
+): { images: UploadedImage[]; imageMode?: VideoCreateState['imageMode'] } | { error: string } {
+  const caps = getModelCaps(current.model);
+  const images = current.images ?? [];
+  const filled = filledImages(images);
+  const capMsg = `${VIDEO_MODEL_NAMES[current.model as VideoModel] ?? 'This model'} supports up to ${caps.maxImages} image${caps.maxImages === 1 ? '' : 's'}.`;
+  const framesActive = current.imageMode === 'frames' && caps.framesSupported !== false;
+
+  const setSlot = (slot: number): UploadedImage[] => {
+    const existing = images.find(i => i.slot === slot);
+    return existing
+      ? images.map(i => i.slot === slot ? { ...i, url: img.url, name: img.name, coverUrl: img.coverUrl } : i)
+      : [...images, { ...img, slot }];
+  };
+
+  if (filled.length >= caps.maxImages) return { error: capMsg };
+
+  if (framesActive) {
+    const frame0 = images.find(i => i.slot === 0);
+    const frame1 = images.find(i => i.slot === 1);
+    if (!frame0?.url) return { images: setSlot(0) };
+    if (!frame1?.url) return { images: setSlot(1) };
+    if (caps.multiRef) {
+      const reindexed = filled.map((im, idx) => ({ ...im, slot: idx }));
+      return { imageMode: 'refs', images: [...reindexed, { ...img, slot: reindexed.length }] };
+    }
+    return { error: capMsg };
+  }
+
+  return { images: [...images, { ...img, slot: images.length }] };
+}
+
 /* ── Derive input mode from uploaded images ── */
 
 export function deriveInputMode(images: UploadedImage[]): VideoInputMode {

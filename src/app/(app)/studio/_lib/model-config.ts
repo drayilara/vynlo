@@ -3,6 +3,14 @@ import type { ModelDef, CapabilityConfig, ModelOption } from './types';
 
 const modelMap = new Map(IMAGE_MODELS.map(m => [m.id, m]));
 
+/** Concrete model the 'auto' image option resolves to. */
+export const DEFAULT_IMAGE_MODEL = 'nano-banana-2';
+
+/** Resolve the 'auto' image model to the concrete default. */
+export function resolveImageModel(model: string): string {
+  return model === 'auto' ? DEFAULT_IMAGE_MODEL : model;
+}
+
 export function getModel(id: string): ModelDef | undefined {
   return modelMap.get(id);
 }

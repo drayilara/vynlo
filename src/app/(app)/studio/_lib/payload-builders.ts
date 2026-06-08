@@ -5,6 +5,7 @@ import type {
   RemixState,
 } from './types';
 import { uploadMedia } from './upload-media';
+import { resolveImageModel } from './model-config';
 
 /**
  * Vendor model ID mapping. Our internal IDs → what the vendor API expects.
@@ -296,7 +297,7 @@ export async function buildLipSyncPayload(modelId: string, form: LipSyncState): 
 // ── Image Remix (same models as image create, but with source images) ──
 
 export async function buildRemixPayload(modelId: string, form: RemixState): Promise<Record<string, unknown>> {
-  const resolvedModel = modelId === 'auto' ? 'nano-banana-2' : modelId;
+  const resolvedModel = resolveImageModel(modelId);
   const vendorModel = getVendorModelId(resolvedModel);
   const sourceUrls = await Promise.all(
     form.sources.map((src, i) => uploadMedia(src, `source_${i}.png`, 'image')),

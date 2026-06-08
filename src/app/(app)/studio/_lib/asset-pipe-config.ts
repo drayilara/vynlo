@@ -94,10 +94,10 @@ export function getActiveDragAsset(): Asset | null { return _activeDragAsset; }
 // new tool here automatically surfaces it in menus and piping logic.
 export const USE_IN_TOOL_ROUTES: Record<string, ToolRoute> = {
   // Image tools (accept image assets)
-  'remix':        { media: 'image', editTool: 'remix',   formKey: 'remix',       field: 'sources', label: 'Edit',            icon: 'auto_awesome_mosaic', accepts: ['image'] },
+  'remix':        { media: 'image', editTool: 'remix',   formKey: 'remix',       field: 'sources', label: 'Edit Image',      icon: 'auto_awesome_mosaic', accepts: ['image'] },
   // Video tools (accept image assets)
   'video-create': { media: 'video', editTool: 'create',  formKey: 'videoCreate', field: 'images',  label: 'Create video',    icon: 'videocam', accepts: ['image'] },
-  'lipsync':      { media: 'video', editTool: 'lipsync', formKey: 'lipsync',     field: 'actor',   label: 'Lip sync',        icon: 'record_voice_over', accepts: ['image'] },
+  'lipsync':      { media: 'video', editTool: 'lipsync', formKey: 'lipsync',     field: 'actor',   label: 'Lip sync video',  icon: 'record_voice_over', accepts: ['image'] },
 };
 
 // Config-driven: filters routes by accepted asset kind.
