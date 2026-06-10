@@ -66,8 +66,10 @@ export async function GET(request: Request) {
           fbp: fbp || undefined,
         }, undefined, `${origin}/signup`, `completeregistration:${workspaceId}`)
 
-        // New sign-up — send to activation page
-        return NextResponse.redirect(`${origin}/workspace/${workspaceId}/activate`);
+        // New sign-up — straight into the app (free starter credits are
+        // provisioned by DB trigger). ?welcome=1 lets /home fire the
+        // CompleteRegistration browser pixel exactly once.
+        return NextResponse.redirect(`${origin}/workspace/${workspaceId}/home?welcome=1`);
       }
 
       // Returning user — send to their workspace home

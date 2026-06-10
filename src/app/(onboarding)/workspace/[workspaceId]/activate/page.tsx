@@ -42,20 +42,19 @@ export default function ActivatePage() {
     return () => document.removeEventListener('mousedown', h)
   }, [])
 
-  // Redirect away if user already has billing
-  const shouldRedirect = !isLoading && state && state.type !== 'none'
+  // Redirect away only if the user has a subscription — trial users (free or paid)
+  // come here to upgrade.
+  const shouldRedirect = !isLoading && state &&
+    (state.type === 'active' || state.type === 'past_due' || state.type === 'canceled')
   useEffect(() => {
     if (shouldRedirect) router.replace(`/workspace/${workspaceId}/home`)
   }, [shouldRedirect, router, workspaceId])
   if (shouldRedirect) return null
 
-  // ── Meta Pixel: identify user + fire CompleteRegistration on mount ──
-  // Dedup id is keyed on the workspace so it merges with the server CAPI event and
-  // coalesces repeat activate-page mounts (Meta dedups same event_id within 48h).
-  useEffect(() => {
-    if (user?.email) identifyUser(user.email, user.id)
-    trackMeta('CompleteRegistration', { content_name: 'signup' }, `completeregistration:${workspaceId}`)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // The $5 trial can only be bought once — hide it once the paid trial exists
+  const trialUsed = !!state &&
+    (state.type === 'trial_active' || state.type === 'trial_locked') &&
+    state.trial.kind === 'paid'
 
   async function handleCheckout(productId: string) {
     // ── Meta Pixel: fire InitiateCheckout, sharing one event_id with the CAPI event ──
@@ -222,25 +221,29 @@ export default function ActivatePage() {
           </div>
         </div>
 
-        {/* Divider */}
-        <div className="activate__divider">or</div>
+        {!trialUsed && (
+          <>
+            {/* Divider */}
+            <div className="activate__divider">or</div>
 
-        {/* Trial card */}
-        <div className="activate__trial">
-          <h2 className="activate__trial-heading">Try Vynlo first</h2>
-          <p className="activate__trial-sub">
-            Videos and images. 48 hours. No subscription.
-          </p>
-          <p className="activate__trial-value">The fastest way to see if Vynlo works for your brand</p>
-          <button
-            type="button"
-            className="activate__trial-cta"
-            disabled={checkoutLoading}
-            onClick={() => handleCheckout(TRIAL_PACK.productId)}
-          >
-            Start trial for ${TRIAL_PACK.price}
-          </button>
-        </div>
+            {/* Trial card */}
+            <div className="activate__trial">
+              <h2 className="activate__trial-heading">Try Vynlo first</h2>
+              <p className="activate__trial-sub">
+                Videos and images. No time limit. No subscription.
+              </p>
+              <p className="activate__trial-value">The fastest way to see if Vynlo works for your brand</p>
+              <button
+                type="button"
+                className="activate__trial-cta"
+                disabled={checkoutLoading}
+                onClick={() => handleCheckout(TRIAL_PACK.productId)}
+              >
+                Start trial for ${TRIAL_PACK.price}
+              </button>
+            </div>
+          </>
+        )}
 
         {/* ── Section 2: FAQ ── */}
         <div className="activate__faq">

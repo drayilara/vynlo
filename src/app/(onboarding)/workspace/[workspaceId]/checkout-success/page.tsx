@@ -27,11 +27,20 @@ export default function CheckoutSuccessPage() {
     phase === 'polling' ? { refreshInterval: POLL_INTERVAL } : undefined,
   )
 
-  // Check for resolution or timeout
+  // Check for resolution or timeout.
+  // Every user now has a free trial row, so `trial_active` alone no longer proves
+  // payment — the `co` param scopes what state counts as success for this purchase.
   useEffect(() => {
     if (phase !== 'polling') return
 
-    if (state?.type === 'active' || state?.type === 'trial_active') {
+    const co = new URLSearchParams(window.location.search).get('co')
+    const trialPaid = state?.type === 'trial_active' && state.trial.kind === 'paid'
+    const succeeded =
+      co === 'trial' ? trialPaid :
+      co === 'plan' ? state?.type === 'active' :
+      state?.type === 'active' || trialPaid
+
+    if (succeeded) {
       setPhase('success')
     }
 
@@ -54,7 +63,7 @@ export default function CheckoutSuccessPage() {
     if (firedRef.current || phase !== 'polling') return
     const co = new URLSearchParams(window.location.search).get('co')
 
-    if (co === 'trial' && state?.type === 'trial_active') {
+    if (co === 'trial' && state?.type === 'trial_active' && state.trial.kind === 'paid') {
       if (user?.email) identifyUser(user.email, user.id)
       trackMeta(
         'StartTrial',

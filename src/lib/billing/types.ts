@@ -24,12 +24,15 @@ export interface Order {
   created_at: string
 }
 
+export type TrialKind = 'free' | 'paid'
+
 export interface TrialCredit {
   workspace_id: string
+  kind: TrialKind
   credits: number
   status: 'active' | 'locked' | 'redeemed'
   first_video_generated: boolean
-  expires_at: string
+  expires_at: string | null
   redeemed_at: string | null
   created_at: string
 }

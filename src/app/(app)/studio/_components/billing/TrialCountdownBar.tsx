@@ -6,7 +6,7 @@ import { Icon } from '@/app/(app)/studio/_components/ui/Icon';
 
 interface TrialCountdownBarProps {
   status: 'active' | 'locked';
-  expiresAt: string;
+  expiresAt: string | null;
   credits: number;
   workspaceId: string | null;
 }
@@ -22,17 +22,17 @@ function calcRemaining(expiresAt: string) {
 }
 
 export function TrialCountdownBar({ status, expiresAt, credits, workspaceId }: TrialCountdownBarProps) {
-  const [remaining, setRemaining] = useState(() => calcRemaining(expiresAt));
+  const [remaining, setRemaining] = useState(() => (expiresAt ? calcRemaining(expiresAt) : null));
 
   useEffect(() => {
-    if (status !== 'active') return;
+    if (status !== 'active' || !expiresAt) return;
     setRemaining(calcRemaining(expiresAt));
     const id = setInterval(() => setRemaining(calcRemaining(expiresAt)), 60_000);
     return () => clearInterval(id);
   }, [expiresAt, status]);
 
   const href = workspaceId
-    ? `/workspace/${workspaceId}/compare-plans`
+    ? `/workspace/${workspaceId}/activate`
     : '#';
 
   if (status === 'locked') {
@@ -41,8 +41,23 @@ export function TrialCountdownBar({ status, expiresAt, credits, workspaceId }: T
         <div className="trial-bar__info">
           <Icon name="lock" size={14} />
           <span className="trial-bar__text">
-            Your 48-hour trial has expired.{credits > 0 && ` Your ${credits} remaining credits are locked until you subscribe.`}
+            Your trial has expired.{credits > 0 && ` Your ${credits} remaining credits are locked until you subscribe.`}
           </span>
+        </div>
+        <Link href={href} className="trial-bar__subscribe">
+          Subscribe
+        </Link>
+      </div>
+    );
+  }
+
+  // No clock on this trial — credits are the only limit
+  if (!expiresAt || !remaining) {
+    return (
+      <div className="trial-bar">
+        <div className="trial-bar__info">
+          <Icon name="toll" size={14} />
+          <span className="trial-bar__text">{credits} trial credit{credits === 1 ? '' : 's'} remaining</span>
         </div>
         <Link href={href} className="trial-bar__subscribe">
           Subscribe

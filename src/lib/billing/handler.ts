@@ -331,32 +331,55 @@ async function handlePackOrder(event: PolarOrderEvent, workspaceId: string, pola
   const db = createServiceClient()
 
   if (pack.trial) {
+    // Idempotency guard
+    const { data: existingOrder } = await db
+      .from('orders')
+      .select('id')
+      .eq('polar_order_id', event.data.id)
+      .single()
+    if (existingOrder) return
+
     const { data: existing } = await db
       .from('trial_credits')
-      .select('workspace_id')
+      .select('kind, credits, status')
       .eq('workspace_id', workspaceId)
       .single()
 
-    if (existing) {
+    // The $5 trial can only be bought once per workspace
+    if (existing?.kind === 'paid') {
       await flagError(polarEventId, 'trial_already_used')
       return
     }
 
+    if (existing) {
+      // Upgrade the free trial in place: remaining free credits roll over.
+      // Redeemed free credits already went to the wallet — don't double-count them.
+      const rollover = existing.status === 'redeemed' ? 0 : existing.credits
+      assertOk(await db.from('trial_credits')
+        .update({
+          kind: 'paid',
+          credits: rollover + pack.credits,
+          status: 'active',
+          expires_at: null,
+        })
+        .eq('workspace_id', workspaceId))
+    } else {
+      assertOk(await db.from('trial_credits').insert({
+        workspace_id: workspaceId,
+        kind: 'paid',
+        credits: pack.credits,
+        status: 'active',
+        expires_at: null,
+      }))
+    }
+
+    // Record the order LAST (grant first, record last — retry-safe)
     assertOk(await db.from('orders').insert({
       workspace_id: workspaceId,
       polar_order_id: event.data.id,
       product_id: event.data.productId,
       credits: pack.credits,
       type: 'trial_pack',
-    }))
-
-    const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString()
-
-    assertOk(await db.from('trial_credits').insert({
-      workspace_id: workspaceId,
-      credits: pack.credits,
-      status: 'active',
-      expires_at: expiresAt,
     }))
 
     // Meta CAPI: StartTrial (event_id shared with the browser pixel for dedup)
@@ -366,7 +389,7 @@ async function handlePackOrder(event: PolarOrderEvent, workspaceId: string, pola
     }, { value: TRIAL_PRICE, currency: 'USD', content_name: 'trial' },
       undefined, `starttrial:${workspaceId}`)
 
-    return { trialCreated: { workspaceId, expiresAt } }
+    return
   }
 
   // Regular credit pack — requires active subscription

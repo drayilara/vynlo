@@ -42,10 +42,11 @@ export function useBillingState(
         type: 'trial_active' as const,
         trial: {
           workspace_id: workspaceId ?? '',
+          kind: 'paid' as const,
           credits: 50,
           status: 'active' as const,
           first_video_generated: false,
-          expires_at: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+          expires_at: null,
           redeemed_at: null,
           created_at: new Date().toISOString(),
         },

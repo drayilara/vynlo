@@ -102,17 +102,26 @@ export async function createJob(
     }
   }
 
-  // 5. Send to Inngest for dispatch
-  await inngest.send({
-    id: `dispatch-${job.id}`,
-    name: 'jobs/dispatch.requested',
-    data: {
-      jobId: job.id,
-      vendor: input.vendor,
-      modelId: input.model_id,
-      payload: input.payload ?? {},
-    },
-  });
+  // 5. Send to Inngest for dispatch. A send failure must NOT fail the request:
+  // the job is committed and paid for, and job-cleanup-sweep dispatches stuck
+  // queued jobs within ~5 minutes.
+  try {
+    await inngest.send({
+      id: `dispatch-${job.id}`,
+      name: 'jobs/dispatch.requested',
+      data: {
+        jobId: job.id,
+        vendor: input.vendor,
+        modelId: input.model_id,
+        payload: input.payload ?? {},
+      },
+    });
+  } catch (err) {
+    console.warn(
+      `[job-engine] inngest.send failed for job=${job.id} — cleanup sweep will dispatch it:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
 
   return { id: job.id, status: 'queued' };
 }

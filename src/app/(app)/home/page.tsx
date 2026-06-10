@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import capitalize from 'lodash-es/capitalize';
 import { useAuth } from '@/lib/auth/AuthProvider';
+import { trackMeta, identifyUser } from '@/lib/meta-pixel';
 import { getWorkspacePrefix } from '@/lib/workspace/utils';
 import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
 import { useStudioFormStore } from '@/lib/stores/studio-form-store';
@@ -20,6 +21,18 @@ export default function HomePage() {
   const [activationOpen, setActivationOpen] = useState(false);
 
   const prefix = getWorkspacePrefix(pathname);
+
+  // ── Meta Pixel: CompleteRegistration for fresh signups (?welcome=1 from auth callback) ──
+  // Dedup id is keyed on the workspace so it merges with the server CAPI event.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('welcome') !== '1') return;
+    const workspaceId = pathname.match(/^\/workspace\/([^/]+)/)?.[1];
+    if (!workspaceId) return;
+    if (user?.email) identifyUser(user.email, user.id);
+    trackMeta('CompleteRegistration', { content_name: 'signup' }, `completeregistration:${workspaceId}`);
+    router.replace(pathname, { scroll: false });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rawName =
     user?.user_metadata?.preferred_name

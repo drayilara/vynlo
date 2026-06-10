@@ -41,13 +41,6 @@ export const processBillingEvent = inngest.createFunction(
       return (await handleEvent(record.payload, polarEventId)) ?? null
     })
 
-    if (result && 'trialCreated' in result) {
-      await step.sendEvent('schedule-trial-lock', {
-        name: 'billing/trial.lock-scheduled',
-        data: result.trialCreated,
-      })
-    }
-
     if (result && 'subscribed' in result) {
       await step.sendEvent('notify-loops-subscribed', {
         name: 'loops/user.subscribed',
