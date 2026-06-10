@@ -333,6 +333,12 @@
   opacity: 0.4;
   cursor: default;
 }
+.activate__plan-nocard {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
 
 /* ── Divider ── */
 .activate__divider {

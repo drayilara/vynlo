@@ -26,22 +26,22 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "Vynlo — Create Unlimited UGC Ads. Instantly.",
+  title: "Vynlo — Create Unlimited Ad Creatives. Instantly.",
   description:
-    "Turn any product into a scroll-stopping UGC ad in seconds. Join 500+ brands already scaling with Vynlo.",
+    "Turn any product into a scroll-stopping ad creative in seconds. Join 500+ brands already scaling with Vynlo.",
   openGraph: {
-    title: "Vynlo — Create Unlimited UGC Ads. Instantly.",
+    title: "Vynlo — Create Unlimited Ad Creatives. Instantly.",
     description:
-      "Turn any product into a scroll-stopping UGC ad in seconds. Join 500+ brands already scaling with Vynlo.",
+      "Turn any product into a scroll-stopping ad creative in seconds. Join 500+ brands already scaling with Vynlo.",
     siteName: "Vynlo",
     locale: "en_US",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Vynlo — Create Unlimited UGC Ads. Instantly.",
+    title: "Vynlo — Create Unlimited Ad Creatives. Instantly.",
     description:
-      "Turn any product into a scroll-stopping UGC ad in seconds. Join 500+ brands already scaling with Vynlo.",
+      "Turn any product into a scroll-stopping ad creative in seconds. Join 500+ brands already scaling with Vynlo.",
   },
 };
 

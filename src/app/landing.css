@@ -107,33 +107,185 @@
   border-radius: 9999px;
   border: 1px solid rgba(0,255,106,0.4);
   pointer-events: none;
-  animation: vynlo-radar-pulse 4s ease-out infinite;
+  opacity: 0;
   z-index: 1;
+}
+/* Pulse rings only fire once the entrance choreography lands */
+.lp-launchpad[data-live] .vynlo-pulse-ring {
+  animation: vynlo-radar-pulse 4s ease-out infinite;
 }
 .vynlo-pulse-ring.d1 { animation-delay: 1.3s; }
 .vynlo-pulse-ring.d2 { animation-delay: 2.6s; }
 
-/* ---- Orbit card float ---- */
-@keyframes orbit-float {
-  0%   { transform: translate(-50%, -50%) translateY(0); }
-  50%  { transform: translate(-50%, -50%) translateY(-8px); }
-  100% { transform: translate(-50%, -50%) translateY(0); }
+/* ---- Mission Control: stationary spotlight (rocket → heading) ---- */
+.lp-spotlight {
+  pointer-events: none;
+  opacity: 0;
+  background: conic-gradient(
+    from -60deg,
+    transparent 0deg,
+    rgba(0,255,106,0.07) 35deg,
+    rgba(0,255,106,0.11) 60deg,
+    rgba(0,255,106,0.07) 85deg,
+    transparent 120deg,
+    transparent 360deg
+  );
+  -webkit-mask: radial-gradient(circle, black 0%, black 50%, transparent 74%);
+  mask: radial-gradient(circle, black 0%, black 50%, transparent 74%);
+  transition: opacity 1200ms ease-out;
 }
-.orbit-card {
+.lp-launchpad[data-live] .lp-spotlight {
+  opacity: 1;
+}
+
+/* ---- Mission Control: chip drift + ping ---- */
+@keyframes lp-drift {
+  0%   { transform: translate3d(0, 0, 0); }
+  30%  { transform: translate3d(2px, -4px, 0); }
+  55%  { transform: translate3d(-2px, -1px, 0); }
+  80%  { transform: translate3d(1px, -5px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+@keyframes lp-ping {
+  0%   { border-color: rgba(255,255,255,0.08); box-shadow: 0 12px 32px -12px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.04); }
+  2%   { border-color: rgba(0,255,106,0.55); box-shadow: 0 12px 32px -12px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.04), 0 0 24px rgba(0,255,106,0.22); }
+  7%   { border-color: rgba(255,255,255,0.08); box-shadow: 0 12px 32px -12px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.04); }
+  100% { border-color: rgba(255,255,255,0.08); box-shadow: 0 12px 32px -12px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.04); }
+}
+.lp-chip {
   will-change: transform;
-  animation: orbit-float 4s ease-in-out infinite;
-  transition: border-color 200ms, box-shadow 200ms;
+  transition: border-color 200ms, box-shadow 200ms, transform 200ms ease-out;
 }
-.orbit-card:hover {
-  border-color: rgba(0,255,106,0.25) !important;
-  box-shadow: 0 12px 32px -12px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.04), 0 0 20px rgba(0,255,106,0.08) !important;
+.lp-launchpad[data-live] .lp-chip {
+  animation:
+    lp-drift var(--drift-dur, 5s) ease-in-out var(--drift-delay, 0s) infinite,
+    lp-ping 8s linear var(--ping-delay, 0s) infinite;
+}
+.lp-chip:hover {
+  animation-play-state: paused, paused;
+  transform: translateY(-3px);
+  border-color: rgba(0,255,106,0.3) !important;
+  box-shadow: 0 12px 32px -12px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.04), 0 0 24px rgba(0,255,106,0.12) !important;
+}
+
+/* ---- Actor collage: ambient drift (reuses lp-drift keyframes) ---- */
+.lp-collage-live .lp-actor-drift {
+  animation: lp-drift var(--drift-dur, 5.4s) ease-in-out var(--drift-delay, 0s) infinite;
+}
+.lp-actor-card { will-change: transform; }
+
+/* ---- Mission Control: hover orbit highlight ---- */
+.lp-orbit-hl {
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+.lp-launchpad[data-ring="200"] .lp-orbit-hl[data-r="200"],
+.lp-launchpad[data-ring="245"] .lp-orbit-hl[data-r="245"],
+.lp-launchpad[data-ring="280"] .lp-orbit-hl[data-r="280"] {
+  opacity: 1;
+}
+
+/* Pause all launchpad ambience while offscreen */
+.lp-paused .lp-chip,
+.lp-paused .vynlo-pulse-ring,
+.lp-paused .vynlo-rocket-anim,
+.lp-paused .vynlo-exhaust-anim {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .orbit-card,
+  .lp-chip,
+  .lp-actor-drift,
   .vynlo-rocket-anim,
   .vynlo-exhaust-anim,
-  .vynlo-pulse-ring { animation: none; }
+  .vynlo-pulse-ring { animation: none !important; }
+  .lp-launchpad[data-live] .lp-spotlight { opacity: 0.5; }
+}
+
+/* ---- Proof carousel: autoplay progress dot ---- */
+@keyframes lp-dot-progress {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.lp-dot-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(0);
+  animation: lp-dot-progress linear forwards;
+  will-change: transform;
+}
+
+/* ---- Proof carousel: floating hearts on the featured card ---- */
+@keyframes lp-heart-float {
+  0%   { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  12%  { opacity: 0.8; }
+  55%  { opacity: 0.5; }
+  100% { opacity: 0; transform: translate(var(--h-x, 0px), -90px) scale(1.05); }
+}
+.lp-heart {
+  position: absolute;
+  bottom: 0;
+  right: 10px;
+  font-size: 16px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.7);
+  opacity: 0;
+  animation: lp-heart-float 4.4s ease-out var(--h-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-dot-fill,
+  .lp-heart { animation: none !important; opacity: 0; }
+}
+
+/* ---- Stats band ("Built for results") ---- */
+.lp-stat-card {
+  transition: border-color 200ms ease-out;
+}
+.lp-stat-card:hover {
+  border-color: var(--border-strong);
+}
+
+/* Ambient avatar float — gated to the band being in view */
+.lp-stats-live .lp-stat-drift {
+  animation: lp-drift var(--drift-dur, 5s) ease-in-out var(--drift-delay, 0s) infinite;
+}
+
+/* Brand marquees pause while the band is offscreen */
+.lp-stats:not(.lp-stats-live) .brands-marquee-left,
+.lp-stats:not(.lp-stats-live) .brands-marquee-right {
+  animation-play-state: paused;
+}
+
+/* 1B+ gradient text + periodic shine sweep */
+.lp-stat-views-num {
+  background-image:
+    linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.35) 50%, transparent 100%),
+    linear-gradient(180deg, var(--fg) 0%, var(--surface-highest) 100%);
+  background-size: 60% 100%, 100% 100%;
+  background-position: -120% 0, 0 0;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+.lp-stats-live .lp-stat-views-num {
+  animation: lp-stat-shine 5s ease-in-out 2s infinite;
+}
+@keyframes lp-stat-shine {
+  0%   { background-position: -120% 0, 0 0; }
+  45%  { background-position: 220% 0, 0 0; }
+  100% { background-position: 220% 0, 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-stat-drift,
+  .lp-stat-views-num { animation: none !important; }
 }
 
 /* ---- Brands marquee (500+ stat card) ---- */
@@ -285,6 +437,10 @@
   .lp-launchpad { height: 720px !important; }
   .lp-launchpad-svg { transform: translate(-50%, -50%) scale(0.78) !important; }
   .lp-pulse { transform: translate(-50%, -50%) scale(0.78) !important; }
+  .lp-spotlight { width: 936px !important; height: 936px !important; }
+
+  /* Actor collage — shrink the whole cluster on small screens */
+  .lp-actor-collage-inner { transform: scale(0.62); transform-origin: center; }
 
   .lp-persona-card { grid-template-columns: 1fr !important; min-height: 0 !important; }
   .lp-persona-visual { min-height: 360px !important; }

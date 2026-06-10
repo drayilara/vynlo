@@ -54,7 +54,7 @@ export default function Footer() {
             V<span className="text-[var(--accent)]">y</span>nlo
           </Link>
           <p className="font-body text-[15px] leading-[1.55] text-[var(--fg-variant)] max-w-[360px] m-0">
-            The AI UGC studio for ecomm brands, TikTok sellers, and agencies.
+            The AI creative studio for ecomm brands, TikTok sellers, and agencies.
           </p>
           <div className="font-body text-[13px] text-[var(--muted)] tracking-[0.02em] mt-2">
             &copy; 2026 Vynlo. All rights reserved.

@@ -92,7 +92,7 @@ export default function ComparisonSection() {
           Stack us up.
         </h2>
         <p className="lp-sub mt-[18px] mx-auto font-body text-lg text-[var(--fg-variant)] max-w-[580px] leading-[1.55]">
-          Here&apos;s the honest read on how we compare to other AI UGC tools.
+          Here&apos;s the honest read on how we compare to other AI creative tools.
         </p>
       </div>
 
@@ -143,7 +143,7 @@ export default function ComparisonSection() {
                 href="/signup"
                 className="group w-full bg-[var(--accent)] text-[var(--on-accent)] border-none px-4 py-3.5 rounded-xl font-body text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2 shadow-[var(--glow-cta)] no-underline transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97]"
               >
-                Start with Vynlo
+                Start free
                 <span className="material-symbols-outlined text-[16px] transition-transform duration-200 ease-out group-hover:translate-x-0.5">arrow_forward</span>
               </Link>
             </div>

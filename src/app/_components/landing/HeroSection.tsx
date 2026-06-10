@@ -31,7 +31,7 @@ export default function HeroSection() {
           href="/signup"
           className="group inline-flex items-center gap-2.5 bg-[var(--accent)] text-[var(--on-accent)] px-7 py-[18px] rounded-xl font-body text-base font-bold shadow-[var(--glow-cta)] transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97]"
         >
-          Get started
+          Start free
           <span className="material-symbols-outlined text-[18px] transition-transform duration-200 ease-out group-hover:translate-x-0.5">arrow_forward</span>
         </Link>
       </div>

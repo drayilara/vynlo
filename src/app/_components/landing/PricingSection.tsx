@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import FreeTrialPill from "./FreeTrialPill";
 
+// Anchored high → low: the biggest price reads first
 const PLANS = [
-  { id: "starter", name: "Starter", monthly: 45, yearly: 432, yearlySave: 108, bestFor: "Brands getting their first ads out", featured: false },
-  { id: "growth", name: "Growth", monthly: 100, yearly: 960, yearlySave: 240, bestFor: "Brands scaling their creative output", featured: true },
   { id: "scale", name: "Scale", monthly: 299, yearly: 2870, yearlySave: 718, bestFor: "Brands running multiple products or markets", featured: false },
+  { id: "growth", name: "Growth", monthly: 100, yearly: 960, yearlySave: 240, bestFor: "Brands scaling their creative output", featured: true },
+  { id: "starter", name: "Starter", monthly: 45, yearly: 432, yearlySave: 108, bestFor: "Brands getting their first ads out", featured: false },
 ];
 
 function PlanCard({ name, monthly, yearly, yearlySave, bestFor, featured, billing }: typeof PLANS[0] & { billing: string }) {
@@ -51,7 +53,7 @@ function PlanCard({ name, monthly, yearly, yearlySave, bestFor, featured, billin
             href="/signup"
             className="group w-full bg-[var(--accent)] text-[var(--on-accent)] border-none px-[18px] py-3.5 rounded-xl font-body text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2 shadow-[var(--glow-cta)] no-underline transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97]"
           >
-            Start {name}
+            Start free
             <span className="material-symbols-outlined text-[16px] transition-transform duration-200 ease-out group-hover:translate-x-0.5">arrow_forward</span>
           </Link>
         ) : (
@@ -59,16 +61,17 @@ function PlanCard({ name, monthly, yearly, yearlySave, bestFor, featured, billin
             href="/signup"
             className="w-full bg-[var(--surface-highest)] text-[var(--fg)] border border-[var(--border-strong)] px-[18px] py-3.5 rounded-xl font-body text-sm font-semibold cursor-pointer inline-flex items-center justify-center gap-2 no-underline transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97]"
           >
-            Start {name}
+            Start free
           </Link>
         )}
+        <div className="mt-2.5 text-center font-body text-xs text-[var(--muted)]">No credit card required</div>
       </div>
     </div>
   );
 }
 
 export default function PricingSection() {
-  const [billing, setBilling] = useState("monthly");
+  const [billing, setBilling] = useState("yearly");
 
   return (
     <section id="pricing" className="lp-section-vpad pt-[120px] pb-[140px] border-t border-[var(--border)]">
@@ -77,6 +80,9 @@ export default function PricingSection() {
         <h2 className="lp-h2 font-display font-bold text-[40px] md:text-[64px] leading-none tracking-[-0.03em] mt-3.5 text-[var(--fg)]">
           Pick the plan that fits your output.
         </h2>
+        <div className="mt-7">
+          <FreeTrialPill />
+        </div>
       </div>
 
       {/* Billing toggle */}

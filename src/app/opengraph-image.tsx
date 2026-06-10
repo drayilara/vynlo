@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export const alt = "Vynlo — Create Unlimited UGC Ads Instantly";
+export const alt = "Vynlo — Create Unlimited Ad Creatives Instantly";
 
 export const size = {
   width: 1200,
@@ -70,7 +70,7 @@ export default async function Image() {
             <span style={{ fontSize: 64, color: "#FFFFFF" }}>
               Create unlimited
             </span>
-            <span style={{ fontSize: 64, color: "#00FF85" }}>UGC Ads.</span>
+            <span style={{ fontSize: 64, color: "#00FF85" }}>Ad Creatives.</span>
             <span style={{ fontSize: 64, color: "#00FF85" }}>Instantly.</span>
           </div>
 

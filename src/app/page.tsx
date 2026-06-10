@@ -3,6 +3,7 @@ import Nav from "./_components/landing/Nav";
 import HeroSection from "./_components/landing/HeroSection";
 import ProofSection from "./_components/landing/ProofSection";
 import HowItWorksSection from "./_components/landing/HowItWorksSection";
+import AiActorsSection from "./_components/landing/AiActorsSection";
 import WhoItsForSection from "./_components/landing/WhoItsForSection";
 import ObjectionsSection from "./_components/landing/ObjectionsSection";
 import PricingSection from "./_components/landing/PricingSection";
@@ -18,6 +19,7 @@ export default function Home() {
       <HeroSection />
       <ProofSection />
       <HowItWorksSection />
+      <AiActorsSection />
       <WhoItsForSection />
       <ObjectionsSection />
       <PricingSection />

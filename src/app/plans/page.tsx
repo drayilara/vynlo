@@ -7,17 +7,16 @@ import '@/app/(onboarding)/(onboarding).css'
 import '@/app/landing.css'
 import Nav from '@/app/_components/landing/Nav'
 import Footer from '@/app/_components/landing/Footer'
+import FreeTrialPill from '@/app/_components/landing/FreeTrialPill'
 import { IntervalToggle } from '@/app/(app)/studio/_components/billing/IntervalToggle'
-import { PLANS, PACKS } from '@/lib/billing/plans'
-import { FAQ_ITEMS_WITH_TRIAL } from '@/lib/billing/faq'
+import { PLANS } from '@/lib/billing/plans'
+import { FAQ_ITEMS } from '@/lib/billing/faq'
 import type { PlanInterval, PlanName } from '@/lib/billing/types'
 
-const TRIAL_PACK = PACKS.find(p => p.trial)!
-
 const CTA_LABELS: Record<PlanName, string> = {
-  starter: 'Start creating',
-  growth: 'Start with Growth',
-  scale: 'Start with Scale',
+  starter: 'Start free',
+  growth: 'Start free',
+  scale: 'Start free',
 }
 
 export default function PlansPage() {
@@ -35,12 +34,14 @@ export default function PlansPage() {
           {/* ── Section 1: Plans ── */}
           <h1 className="activate__heading">Choose your plan</h1>
           <p className="activate__sub">
-            Pick a plan to start creating, or try Vynlo with a small credit pack.
+            Pick a plan and start creating. Credits never expire.
           </p>
 
           <p className="activate__social-proof">Trusted by 500+ brands creating ads with AI</p>
 
           <div className="activate__plans">
+            <FreeTrialPill />
+
             <IntervalToggle value={interval} onChange={(v) => { if (v !== 'trial') setInterval(v) }} />
 
             {/* Plan cards */}
@@ -123,35 +124,17 @@ export default function PlansPage() {
                     >
                       {CTA_LABELS[plan.name]}
                     </Link>
+                    <span className="activate__plan-nocard">No credit card required</span>
                   </div>
                 )
               })}
             </div>
           </div>
 
-          {/* Divider */}
-          <div className="activate__divider">or</div>
-
-          {/* Trial card */}
-          <div className="activate__trial">
-            <h2 className="activate__trial-heading">Try Vynlo first</h2>
-            <p className="activate__trial-sub">
-              50 credits. Every model. No time limit.
-            </p>
-            <p className="activate__trial-value">The fastest way to see if Vynlo works for your brand</p>
-            <Link
-              href="/signup"
-              className="activate__trial-cta"
-              style={{ textDecoration: 'none' }}
-            >
-              Start trial for ${TRIAL_PACK.price}
-            </Link>
-          </div>
-
           {/* ── Section 2: FAQ ── */}
-          <div className="activate__faq">
+          <div className="activate__faq" style={{ marginTop: 64 }}>
             <h2 className="activate__faq-heading">Frequently asked questions</h2>
-            {FAQ_ITEMS_WITH_TRIAL.map((item, i) => (
+            {FAQ_ITEMS.map((item, i) => (
               <div
                 key={item.q}
                 className="activate__faq-item"

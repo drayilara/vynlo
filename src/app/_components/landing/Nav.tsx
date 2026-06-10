@@ -69,7 +69,7 @@ export default function Nav() {
             href="/signup"
             className="lp-nav-cta group inline-flex items-center gap-1.5 bg-[var(--accent)] text-[var(--on-accent)] px-[18px] py-2.5 rounded-[10px] font-body text-[13px] font-bold transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97]"
           >
-            Get started
+            Start free
             <span className="material-symbols-outlined text-[16px] transition-transform duration-200 ease-out group-hover:translate-x-0.5">arrow_forward</span>
           </Link>
         </div>

@@ -5,7 +5,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'What can I create with Vynlo?',
-    a: 'UGC-style videos, talking-head videos with AI actors, lip-synced voiceovers, product image ads, and image remixes. Choose from 50+ AI actors, upload your product shots, and generate scroll-stopping content in minutes — no camera, no creator, no waiting.',
+    a: 'Creator-style video ads, talking-head videos with AI actors, lip-synced voiceovers, product image ads, and image remixes. Choose from 50+ AI actors, upload your product shots, and generate scroll-stopping creatives in minutes — no camera, no creator, no waiting.',
   },
   {
     q: 'Will the content actually convert in paid ads?',
