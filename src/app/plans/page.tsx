@@ -41,7 +41,7 @@ export default function PlansPage() {
           <p className="activate__social-proof">Trusted by 500+ brands creating ads with AI</p>
 
           <div className="activate__plans">
-            <IntervalToggle value={interval} onChange={setInterval} />
+            <IntervalToggle value={interval} onChange={(v) => { if (v !== 'trial') setInterval(v) }} />
 
             {/* Plan cards */}
             <div className="activate__plan-grid">
@@ -69,7 +69,14 @@ export default function PlansPage() {
                       </div>
                     ) : (
                       <div className="activate__plan-equiv">
-                        <span className="activate__plan-loss">You lose ${plan.yearly.savings}/yr vs annual</span>
+                        <button
+                          type="button"
+                          className="activate__plan-rescue"
+                          onClick={() => setInterval('yearly')}
+                        >
+                          <span className="material-symbols-outlined">bolt</span>
+                          Keep ${plan.yearly.savings}/yr — go annual
+                        </button>
                       </div>
                     )}
 
@@ -80,7 +87,7 @@ export default function PlansPage() {
                     <div className="activate__plan-features">
                       <div className="activate__plan-feature">
                         <span className="material-symbols-outlined activate__plan-check">check</span>
-                        <span>{feat.seats === '1' ? `${feat.seats} team seat` : `${feat.seats} team seats`} <span className="activate__plan-soon">coming soon</span></span>
+                        <span>{feat.seats === '1' ? `${feat.seats} team seat` : `${feat.seats} team seats`}{feat.seats !== '1' && <> <span className="activate__plan-soon">coming soon</span></>}</span>
                       </div>
                       <div className="activate__plan-feature">
                         <span className="material-symbols-outlined activate__plan-check">check</span>
@@ -129,7 +136,7 @@ export default function PlansPage() {
           <div className="activate__trial">
             <h2 className="activate__trial-heading">Try Vynlo first</h2>
             <p className="activate__trial-sub">
-              Videos and images. 48 hours. No subscription.
+              50 credits. Every model. No time limit.
             </p>
             <p className="activate__trial-value">The fastest way to see if Vynlo works for your brand</p>
             <Link

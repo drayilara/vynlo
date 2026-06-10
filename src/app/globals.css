@@ -204,3 +204,8 @@ body {
     @apply font-sans;
   }
 }
+
+/* Keep the Crisp support widget clickable while Radix modals lock body pointer-events */
+.crisp-client {
+  pointer-events: auto;
+}

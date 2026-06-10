@@ -5,6 +5,7 @@ import { dispatchToVendor } from './dispatch';
 import { reserveCredits, InsufficientCreditsError } from '@/lib/credits-engine';
 import { releaseJobCredits } from '@/lib/job-engine/billing';
 import { canGenerate, getBillingMode, type BillingMode } from '@/lib/billing/gate';
+import { ModelLockedError } from '@/lib/billing/entitlements';
 import { inngest } from '@/lib/inngest';
 
 interface CreateJobResult {
@@ -31,30 +32,35 @@ export async function createJob(
   if (creditCost > 0) {
     billingMode = await getBillingMode(input.workspace_id);
 
-    // First-video detection: trial users get their first video at cost
+    // First-video detection: PAID trial users get their first video at cost.
+    // Free-kind trials never qualify (video models are locked for them anyway).
     const isVideoTool = input.tool === 'video.create' || input.tool === 'video.lipsync';
     if (billingMode === 'trial' && isVideoTool) {
       const { data: trial } = await supabase
         .from('trial_credits')
-        .select('first_video_generated')
+        .select('first_video_generated, kind')
         .eq('workspace_id', input.workspace_id)
         .single();
-      if (trial && !trial.first_video_generated) {
+      if (trial && trial.kind === 'paid' && !trial.first_video_generated) {
         isFirstVideo = true;
       }
     }
+  }
 
-    // 2. Billing gate — check access + sufficient credits
-    const gate = await canGenerate(input.workspace_id, creditCost);
-    if (!gate.allowed) {
-      throw new InsufficientCreditsError(
-        gate.reason === 'insufficient_credits'
-          ? `Insufficient credits (need ${gate.shortfall} more)`
-          : gate.reason === 'trial_locked'
-            ? 'Trial ended'
-            : 'No active subscription',
-      );
+  // 2. Billing gate — access + model entitlement + sufficient credits.
+  // Runs regardless of credit cost so model restrictions can't be bypassed.
+  const gate = await canGenerate(input.workspace_id, creditCost, input.model_id);
+  if (!gate.allowed) {
+    if (gate.reason === 'model_locked') {
+      throw new ModelLockedError();
     }
+    throw new InsufficientCreditsError(
+      gate.reason === 'insufficient_credits'
+        ? `Insufficient credits (need ${gate.shortfall} more)`
+        : gate.reason === 'trial_locked'
+          ? 'Trial ended'
+          : 'No active subscription',
+    );
   }
 
   // 3. Save to DB as queued

@@ -9,6 +9,15 @@ import { getWorkspaceId } from './workspace';
 
 // ── useSubmitJob ──
 
+export class JobSubmitError extends Error {
+  status?: number;
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = 'JobSubmitError';
+    this.status = status;
+  }
+}
+
 export function useSubmitJob() {
   const submitJob = useCallback(async (input: Omit<JobInput, 'workspace_id'>) => {
     const workspaceId = await getWorkspaceId();
@@ -20,13 +29,13 @@ export function useSubmitJob() {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'Request failed' }));
-      if (res.status === 402) {
-        // Billing gate — expected, not an error
-        console.info('[jobs] blocked by billing gate:', err.error);
+      if (res.status === 402 || res.status === 403) {
+        // Billing / model gate — expected outcomes, not errors
+        console.info('[jobs] blocked by gate:', err.error);
       } else {
         console.error('[jobs] submit failed:', err);
       }
-      throw new Error(err.error || 'Failed to submit job');
+      throw new JobSubmitError(err.error || 'Failed to submit job', res.status);
     }
     const result = await res.json() as { id: string; status: string };
     console.log('[jobs] created:', result.id, result.status);

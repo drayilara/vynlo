@@ -237,11 +237,25 @@
   font-weight: 500;
   color: var(--accent);
 }
-.activate__plan-loss {
+.activate__plan-rescue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 184, 0, 0.3);
+  background: rgba(255, 184, 0, 0.08);
+  color: #FFB800;
   font-size: 12px;
-  font-weight: 500;
-  color: #ef4444;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms;
 }
+.activate__plan-rescue:hover {
+  background: rgba(255, 184, 0, 0.16);
+  border-color: rgba(255, 184, 0, 0.5);
+}
+.activate__plan-rescue .material-symbols-outlined { font-size: 14px; }
 
 .activate__plan-credits {
   font-size: 12px;

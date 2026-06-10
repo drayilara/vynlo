@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { isModelAllowedForFreeTrial } from '@/lib/billing/entitlements';
 import type { ImageCreateState } from '@/app/(app)/studio/_lib/types';
 import { getModelConfig, getModelDefaults, getModelsForCapability, resolveImageModel, DEFAULT_IMAGE_MODEL } from '@/app/(app)/studio/_lib/model-config';
 import { FieldLabel } from '../ui/FieldLabel';
@@ -14,6 +15,8 @@ import { getCreditRate, formatCreditLabel } from '@/app/(app)/studio/_lib/credit
 interface ImageCreateFormProps {
   state: ImageCreateState;
   set: (patch: Partial<ImageCreateState>) => void;
+  freeTrialActive?: boolean;
+  onLockedModelClick?: (modelId: string) => void;
 }
 
 /* Build rich picker options from model defs */
@@ -34,8 +37,13 @@ function buildPickerOptions(): RichPickerOption[] {
 
 const PICKER_OPTIONS = buildPickerOptions();
 
-export function ImageCreateForm({ state, set }: ImageCreateFormProps) {
+export function ImageCreateForm({ state, set, freeTrialActive, onLockedModelClick }: ImageCreateFormProps) {
   const [expanded, setExpanded] = useState(false);
+
+  const pickerOptions = useMemo(() => {
+    if (!freeTrialActive) return PICKER_OPTIONS;
+    return PICKER_OPTIONS.map(o => ({ ...o, locked: !isModelAllowedForFreeTrial(o.id) }));
+  }, [freeTrialActive]);
 
   const config = getModelConfig(resolveImageModel(state.model), 'image.create');
   const maxChars = config?.prompt_limits?.max_chars;
@@ -104,7 +112,8 @@ export function ImageCreateForm({ state, set }: ImageCreateFormProps) {
         <RichPicker
           value={state.model}
           onChange={handleModelChange}
-          options={PICKER_OPTIONS}
+          options={pickerOptions}
+          onLockedSelect={onLockedModelClick}
           autoOption={{
             label: 'Auto',
             description: 'We choose the best model for your prompt',

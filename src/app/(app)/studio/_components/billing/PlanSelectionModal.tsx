@@ -90,7 +90,7 @@ export function PlanSelectionModal({ open, onOpenChange, context, lockedCredits,
       ) : null}
 
       <div className="vc-modal__body" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
-        <IntervalToggle value={interval} onChange={setInterval} />
+        <IntervalToggle value={interval} onChange={(v) => { if (v !== 'trial') setInterval(v) }} />
 
         <div className="plan-grid">
           {PLANS.map(plan => {
@@ -132,7 +132,7 @@ export function PlanSelectionModal({ open, onOpenChange, context, lockedCredits,
           })}
         </div>
 
-        <Link href={`/workspace/${workspaceId}/compare-plans`} className="plan-grid__compare-link">
+        <Link href={`/workspace/${workspaceId}/activate`} className="plan-grid__compare-link">
           Compare all features <span className="material-symbols-outlined" style={{ fontSize: 16 }}>arrow_forward</span>
         </Link>
       </div>

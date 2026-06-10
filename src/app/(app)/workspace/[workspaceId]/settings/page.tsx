@@ -49,7 +49,10 @@ export default function SettingsPage() {
   const startEditingWsName = useCallback(() => {
     setWsNameDraft(wsName)
     setWsNameEditing(true)
-    setTimeout(() => wsNameInputRef.current?.focus(), 0)
+    setTimeout(() => {
+      wsNameInputRef.current?.focus()
+      wsNameInputRef.current?.select()
+    }, 0)
   }, [wsName])
 
   const cancelEditingWsName = useCallback(() => {
@@ -158,26 +161,42 @@ export default function SettingsPage() {
 
         <div className="settings__workspace">
           {wsNameEditing ? (
-            <span className="settings__edit-group">
+            <span
+              className="settings__edit-group"
+              onBlur={(e) => {
+                if (wsNameSaving) return
+                // Save when focus leaves the edit group entirely (clicking ✕ still cancels)
+                if (e.currentTarget.contains(e.relatedTarget as Node)) return
+                saveWsName()
+              }}
+            >
               <input
                 ref={wsNameInputRef}
                 type="text"
                 className="settings__edit-input"
                 value={wsNameDraft}
+                maxLength={40}
                 onChange={(e) => setWsNameDraft(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') saveWsName(); if (e.key === 'Escape') cancelEditingWsName() }}
                 disabled={wsNameSaving}
               />
               <button type="button" className="settings__icon-btn settings__icon-btn--save" onClick={saveWsName} disabled={wsNameSaving} title="Save">
-                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>check</span>
+                {wsNameSaving ? (
+                  <span className="material-symbols-outlined animate-spin" style={{ fontSize: 16 }}>progress_activity</span>
+                ) : (
+                  <span className="material-symbols-outlined" style={{ fontSize: 16 }}>check</span>
+                )}
               </button>
               <button type="button" className="settings__icon-btn" onClick={cancelEditingWsName} disabled={wsNameSaving} title="Cancel">
                 <span className="material-symbols-outlined" style={{ fontSize: 16 }}>close</span>
               </button>
+              <span className="settings__edit-hint">
+                <kbd>↵</kbd> save · <kbd>esc</kbd> cancel
+              </span>
             </span>
           ) : (
             <div className="settings__ws-display">
-              <span className="settings__ws-name">{wsName || '—'}</span>
+              <span className="settings__ws-name" onClick={startEditingWsName} title="Click to rename">{wsName || '—'}</span>
               <button type="button" className="settings__icon-btn" onClick={startEditingWsName} title="Edit workspace name">
                 <span className="material-symbols-outlined" style={{ fontSize: 16 }}>edit</span>
               </button>
@@ -266,13 +285,18 @@ export default function SettingsPage() {
         <section className="settings__card">
           <div className="settings__empty">
             <p>No active subscription.</p>
+            {billing?.type === 'trial_active' && (
+              <p className="settings__empty-detail">
+                You&apos;re on the {billing.trial.kind === 'free' ? 'free trial' : 'paid trial'} — {billing.trial.credits} credit{billing.trial.credits === 1 ? '' : 's'} left.
+              </p>
+            )}
             {billing?.type === 'trial_locked' && billing.trial.credits > 0 && (
               <p className="settings__empty-detail">
                 Your {billing.trial.credits} trial credits are locked. Subscribe to unlock them.
               </p>
             )}
-            <Link href={`/workspace/${workspaceId}/compare-plans`} className="settings__btn settings__btn--primary">
-              Choose a plan
+            <Link href={`/workspace/${workspaceId}/activate`} className="settings__btn settings__btn--primary">
+              {billing?.type === 'trial_active' && billing.trial.kind === 'free' ? 'Upgrade' : 'Choose a plan'}
             </Link>
           </div>
         </section>

@@ -214,10 +214,10 @@ function SignUpContent() {
 
           <div className="signup__trust">
             <span className="material-symbols-outlined signup__trust-icon">lock</span>
-            <span>No credit card yet</span>
+            <span>No credit card needed</span>
             <span className="signup__trust-sep" />
             <span className="material-symbols-outlined signup__trust-icon">bolt</span>
-            <span>Instant access</span>
+            <span>Free credits to start</span>
           </div>
 
           <p className="signup__switch">

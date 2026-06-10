@@ -12,7 +12,10 @@ import { StepGenerate } from './activation/StepGenerate';
 import { ActorPickerModal } from './ActorPickerModal';
 import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
 import { useActors } from '@/app/(app)/studio/_lib/use-actors';
-import { useSubmitJob, useActiveJobs } from '@/app/(app)/studio/_lib/use-jobs';
+import { useSubmitJob, useActiveJobs, JobSubmitError } from '@/app/(app)/studio/_lib/use-jobs';
+import { useBillingModal } from '@/lib/billing/use-billing-modal';
+import { UnlockVideoModal } from '../billing/UnlockVideoModal';
+import { FreeCreditsExhaustedModal } from '../billing/FreeCreditsExhaustedModal';
 import { useStudioFormStore } from '@/lib/stores/studio-form-store';
 import type { AssetPayload } from '@/app/(app)/studio/_lib/types';
 import type { Vendor, ResultType } from '@/lib/job-engine/types';
@@ -54,6 +57,9 @@ function getInitialState() {
 export function ActivationModal({ open, onOpenChange, onComplete }: ActivationModalProps) {
   const [state, setState] = useState(getInitialState);
   const [fullPickerOpen, setFullPickerOpen] = useState(false);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [exhaustedOpen, setExhaustedOpen] = useState(false);
+  const { trialKind, workspaceId } = useBillingModal();
   const { setMedia } = useStudio();
   const { systemActors, userActors, favoriteIds, toggleFavorite, uploadActor, deleteActor, renameActor } = useActors();
   const uploadPromiseRef = useRef<Promise<string> | null>(null);
@@ -288,8 +294,12 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
       setState(s => ({ ...s, pendingJobIds: [...s.pendingJobIds, ...ids] }));
       for (const id of ids) track(id);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to submit jobs';
-      toast.error(msg);
+      if (err instanceof JobSubmitError && err.status === 402) {
+        setExhaustedOpen(true);
+      } else {
+        const msg = err instanceof Error ? err.message : 'Failed to submit jobs';
+        toast.error(msg);
+      }
       setState(s => ({ ...s, generatingImages: false }));
     }
   }, [submitJob, track]);
@@ -343,39 +353,57 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
     }
   };
 
-  const handleCreateVideoInStudio = useCallback(async () => {
+  /** Fetch the video script and prefill the studio form. No navigation. */
+  const prepareStudioHandoff = useCallback(async (): Promise<boolean> => {
     const { selectedImage, productName } = stateRef.current;
+    if (!selectedImage) return false;
+
+    const res = await fetch('/api/activation/video-script', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        selectedImageUrl: selectedImage.result,
+        productName: productName || undefined,
+        videoModel: 'Seedance 2.0',
+      }),
+    });
+    if (!res.ok) return false;
+    const script = await res.json();
+
+    const { patchForm, setTool } = useStudioFormStore.getState();
+    patchForm('videoCreate', {
+      prompt: JSON.stringify(script, null, 2),
+      images: [{ url: selectedImage.result, name: 'activation-frame.png', slot: 0 }],
+      imageMode: 'frames',
+      model: 'seedance2',
+      aspectRatio: '9:16',
+      duration: 15,
+      generateAudio: true,
+      draftMode: true,
+    });
+    setTool('video', 'create');
+    return true;
+  }, []);
+
+  const handleCreateVideoInStudio = useCallback(async () => {
+    const { selectedImage } = stateRef.current;
     if (!selectedImage) return;
+
+    // The designed limit-moment: video isn't included in the free trial.
+    // Prefill the studio in the background so it's ready after the upgrade.
+    if (trialKind === 'free') {
+      void prepareStudioHandoff().catch(() => {});
+      setUnlockOpen(true);
+      return;
+    }
 
     setState(s => ({ ...s, generatingVideo: true }));
     try {
-      const res = await fetch('/api/activation/video-script', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          selectedImageUrl: selectedImage.result,
-          productName: productName || undefined,
-          videoModel: 'Seedance 2.0',
-        }),
-      });
-      if (!res.ok) throw new Error('Video script generation failed');
-      const script = await res.json();
+      const ok = await prepareStudioHandoff();
+      if (!ok) throw new Error('Video script generation failed');
 
-      // Pre-fill studio video form + emit handoff event
-      const { patchForm, setTool, emitEvent } = useStudioFormStore.getState();
-      patchForm('videoCreate', {
-        prompt: JSON.stringify(script, null, 2),
-        images: [{ url: selectedImage.result, name: 'activation-frame.png', slot: 0 }],
-        imageMode: 'frames',
-        model: 'seedance2',
-        aspectRatio: '9:16',
-        duration: 15,
-        generateAudio: true,
-        draftMode: true,
-      });
-      setTool('video', 'create');
       setMedia('video');
-      emitEvent('activation-handoff');
+      useStudioFormStore.getState().emitEvent('activation-handoff');
 
       handleOpenChange(false);
       onComplete(selectedImage.result);
@@ -384,7 +412,7 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
       toast.error('Failed to generate video script — try again');
       setState(s => ({ ...s, generatingVideo: false }));
     }
-  }, [handleOpenChange, onComplete, setMedia]);
+  }, [handleOpenChange, onComplete, setMedia, trialKind, prepareStudioHandoff]);
 
   const handleRegenerateScript = useCallback(() => {
     const { productPublicUrl, selectedActor } = stateRef.current;
@@ -564,6 +592,26 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
       onDeleteActor={deleteActor}
       onRenameActor={renameActor}
       onSelect={handleFullPickerSelect}
+    />
+
+    <UnlockVideoModal
+      open={unlockOpen}
+      onOpenChange={setUnlockOpen}
+      workspaceId={workspaceId}
+      onSkip={() => {
+        // Continue to the studio without paying — the video form was already
+        // prefilled in the background; locked models carry the upgrade story.
+        setMedia('video');
+        useStudioFormStore.getState().emitEvent('activation-handoff');
+        setUnlockOpen(false);
+        handleOpenChange(false);
+        onComplete(stateRef.current.selectedImage?.result);
+      }}
+    />
+    <FreeCreditsExhaustedModal
+      open={exhaustedOpen}
+      onOpenChange={setExhaustedOpen}
+      workspaceId={workspaceId}
     />
     </>
   );

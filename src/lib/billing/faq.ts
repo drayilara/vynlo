@@ -62,7 +62,7 @@ export const FAQ_ITEMS_WITH_TRIAL = [
   ...FAQ_ITEMS.slice(0, 10),
   {
     q: 'What\'s included in the $5 trial?',
-    a: '50 credits to use however you want across videos, images, and AI actors. You get 48 hours of full platform access with no subscription required. If you subscribe within that window, any remaining trial credits transfer to your wallet.',
+    a: '50 credits to use however you want across videos, images, and AI actors — every model unlocked, no time limit, no subscription required. If you subscribe later, any remaining trial credits transfer to your wallet.',
   },
   ...FAQ_ITEMS.slice(10),
 ]

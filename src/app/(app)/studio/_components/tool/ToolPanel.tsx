@@ -30,6 +30,8 @@ interface ToolPanelProps {
   onNumGenerationsChange: (n: number) => void;
   maxGenerations: number;
   isFirstVideo?: boolean;
+  freeTrialActive?: boolean;
+  onLockedModelClick?: (modelId: string) => void;
 }
 
 export function ToolPanel({
@@ -44,6 +46,8 @@ export function ToolPanel({
   onNumGenerationsChange,
   maxGenerations,
   isFirstVideo,
+  freeTrialActive,
+  onLockedModelClick,
 }: ToolPanelProps) {
   const { isMobile, setMedia } = useStudio();
   const isImage = media === 'image';
@@ -57,13 +61,13 @@ export function ToolPanel({
   let formTitle: string | null = null;
 
   if (isImage && editTool === 'create') {
-    body = <ImageCreateForm state={forms.imageCreate} set={(p) => setForm('imageCreate', p)} />;
+    body = <ImageCreateForm state={forms.imageCreate} set={(p) => setForm('imageCreate', p)} freeTrialActive={freeTrialActive} onLockedModelClick={onLockedModelClick} />;
     const modelId = resolveImageModel(forms.imageCreate.model);
     const { mode, rate, surcharge } = getCreditRate(modelId, 'image.create', { resolution: forms.imageCreate.controls.resolution as string, quality: forms.imageCreate.controls.quality as string });
     ctaCostLabel = formatCreditLabel(mode, rate * numGenerations, surcharge);
     formTitle = 'Create image';
   } else if (isImage && editTool === 'remix') {
-    body = <ImageRemixForm state={forms.remix} set={(p) => setForm('remix', p)} />;
+    body = <ImageRemixForm state={forms.remix} set={(p) => setForm('remix', p)} freeTrialActive={freeTrialActive} onLockedModelClick={onLockedModelClick} />;
     const modelId = resolveImageModel(forms.remix.model);
     const { mode, rate, surcharge } = getCreditRate(modelId, 'image.edit', { resolution: forms.remix.controls.resolution as string, quality: forms.remix.controls.quality as string });
     ctaCostLabel = formatCreditLabel(mode, rate * numGenerations, surcharge);
@@ -71,13 +75,13 @@ export function ToolPanel({
     formTitle = 'Edit image';
   } else if (!isImage && editTool === 'create' && forms.videoCreate) {
     const vc = forms.videoCreate;
-    body = <VideoCreateForm state={vc} set={(p) => setForm('videoCreate', p)} isFirstVideo={isFirstVideo} />;
+    body = <VideoCreateForm state={vc} set={(p) => setForm('videoCreate', p)} isFirstVideo={isFirstVideo} freeTrialActive={freeTrialActive} onLockedModelClick={onLockedModelClick} />;
     const totalCost = getCreditCost(vc.model || 'seedance2', 'video', { quality: vc.quality, draft: vc.draftMode, duration: vc.duration, firstVideo: isFirstVideo });
     ctaCostLabel = `${totalCost * numGenerations} credits`;
     formTitle = 'Create video';
     ctaIcon = 'videocam';
   } else if (!isImage && editTool === 'lipsync') {
-    body = <VideoLipSyncForm state={forms.lipsync} set={(p) => setForm('lipsync', p)} isFirstVideo={isFirstVideo} />;
+    body = <VideoLipSyncForm state={forms.lipsync} set={(p) => setForm('lipsync', p)} isFirstVideo={isFirstVideo} freeTrialActive={freeTrialActive} onLockedModelClick={onLockedModelClick} />;
     const { mode, rate, surcharge } = getCreditRate(forms.lipsync.model || 'seedance2', 'lipsync', { resolution: forms.lipsync.resolution, draft: forms.lipsync.draftMode, firstVideo: isFirstVideo });
     ctaCostLabel = formatCreditLabel(mode, rate, surcharge);
     formTitle = 'Lip sync';

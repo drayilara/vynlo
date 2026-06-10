@@ -90,6 +90,7 @@ export type GenerationGateResult =
   | { allowed: true }
   | { allowed: false; reason: 'no_access';            modal: 'subscription_required' }
   | { allowed: false; reason: 'trial_locked';         modal: 'trial_ended' }
+  | { allowed: false; reason: 'model_locked';         modal: 'upgrade_required' }
   | { allowed: false; reason: 'insufficient_credits'; modal: 'top_up_required'; shortfall: number }
 
 // ─── Polar webhook event shapes (camelCase — @polar-sh/nextjs deserializes) ──

@@ -38,6 +38,26 @@ export function StudioShell({ children }: { children: ReactNode }) {
     ? billing.billingState.sub.current_period_end
     : undefined;
 
+  // Profile menu billing context: state label + the most relevant action
+  const bs = billing.billingState;
+  const planLabel =
+    bs?.type === 'trial_active' ? (bs.trial.kind === 'free' ? 'Free trial' : 'Paid trial')
+    : bs?.type === 'trial_locked' ? 'Trial ended'
+    : bs?.type === 'active' || bs?.type === 'canceled' || bs?.type === 'past_due'
+      ? bs.sub.plan.charAt(0).toUpperCase() + bs.sub.plan.slice(1)
+      : null;
+  const goActivate = () => {
+    if (billing.workspaceId) router.push(`/workspace/${billing.workspaceId}/activate`);
+  };
+  const creditAction =
+    bs?.type === 'trial_active'
+      ? { label: bs.trial.kind === 'free' ? 'Upgrade' : 'Subscribe', onClick: goActivate }
+      : bs?.type === 'trial_locked' || bs?.type === 'none' || bs?.type === 'revoked'
+        ? { label: bs.type === 'trial_locked' ? 'Subscribe' : 'See plans', onClick: goActivate }
+        : showBuyCredits
+          ? { label: 'Buy credits', onClick: () => billing.openBuyCredits() }
+          : null;
+
   // Derive section from pathname
   const section = (() => {
     if (pathname.endsWith('/home') || pathname === '/home') return 'home';
@@ -76,6 +96,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
       {showTrialBar && trialData && (
         <TrialCountdownBar
           status={bType === 'trial_active' ? 'active' : 'locked'}
+          kind={trialData.kind}
           expiresAt={trialData.expires_at}
           credits={trialData.credits}
           workspaceId={billing.workspaceId}
@@ -97,6 +118,8 @@ export function StudioShell({ children }: { children: ReactNode }) {
             onSection={handleSection}
             creditBalance={billing.balance}
             creditsLoading={billing.isLoading}
+            planLabel={planLabel}
+            creditAction={creditAction}
           />
         )}
         {children}
@@ -118,6 +141,8 @@ export function StudioShell({ children }: { children: ReactNode }) {
               onSection={(s) => { handleSection(s); setDrawerOpen(false); }}
               creditBalance={billing.balance}
               creditsLoading={billing.isLoading}
+              planLabel={planLabel}
+              creditAction={creditAction}
             />
           </aside>
         </>

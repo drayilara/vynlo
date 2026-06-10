@@ -6,6 +6,7 @@ import { Icon } from '@/app/(app)/studio/_components/ui/Icon';
 
 interface TrialCountdownBarProps {
   status: 'active' | 'locked';
+  kind?: 'free' | 'paid';
   expiresAt: string | null;
   credits: number;
   workspaceId: string | null;
@@ -21,7 +22,7 @@ function calcRemaining(expiresAt: string) {
   };
 }
 
-export function TrialCountdownBar({ status, expiresAt, credits, workspaceId }: TrialCountdownBarProps) {
+export function TrialCountdownBar({ status, kind, expiresAt, credits, workspaceId }: TrialCountdownBarProps) {
   const [remaining, setRemaining] = useState(() => (expiresAt ? calcRemaining(expiresAt) : null));
 
   useEffect(() => {
@@ -53,14 +54,18 @@ export function TrialCountdownBar({ status, expiresAt, credits, workspaceId }: T
 
   // No clock on this trial — credits are the only limit
   if (!expiresAt || !remaining) {
+    // Urgent below ~20% of the starting allotment (free: 20cr, paid: 50cr)
+    const urgent = credits <= (kind === 'free' ? 4 : 10);
     return (
-      <div className="trial-bar">
+      <div className="trial-bar" data-urgent={urgent || undefined}>
         <div className="trial-bar__info">
-          <Icon name="toll" size={14} />
-          <span className="trial-bar__text">{credits} trial credit{credits === 1 ? '' : 's'} remaining</span>
+          <Icon name="credits" size={14} />
+          <span className="trial-bar__text">
+            {kind === 'free' ? 'Free trial' : 'Paid trial'} · {credits} credit{credits === 1 ? '' : 's'} left
+          </span>
         </div>
         <Link href={href} className="trial-bar__subscribe">
-          Subscribe
+          {kind === 'free' ? 'Upgrade' : 'Subscribe'}
         </Link>
       </div>
     );

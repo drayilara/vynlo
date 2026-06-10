@@ -21,37 +21,48 @@ export function HomeView({ displayName, hasAssets, loading, onCreateFirstAd, onC
           </h1>
 
           {!loading && (
-            <div className="home__actions">
-              {hasAssets ? (
-                <>
+            <>
+              <div className="home__actions">
+                {hasAssets ? (
+                  <>
+                    <button
+                      className="home__cta home__cta--primary"
+                      type="button"
+                      onClick={onCreateVideoAd}
+                    >
+                      <Icon name="videocam" />
+                      <span>Create video</span>
+                    </button>
+                    <button
+                      className="home__cta"
+                      type="button"
+                      onClick={onCreateImageAd}
+                    >
+                      <Icon name="image" />
+                      <span>Create image</span>
+                    </button>
+                  </>
+                ) : (
                   <button
-                    className="home__cta home__cta--primary"
+                    className="home__cta home__cta--primary home__cta--large"
                     type="button"
-                    onClick={onCreateVideoAd}
+                    onClick={onCreateFirstAd}
                   >
-                    <Icon name="videocam" />
-                    <span>Create video</span>
+                    <Icon name="auto_awesome" />
+                    <span>Create your first Ad</span>
                   </button>
-                  <button
-                    className="home__cta"
-                    type="button"
-                    onClick={onCreateImageAd}
-                  >
-                    <Icon name="image" />
-                    <span>Create image</span>
-                  </button>
-                </>
-              ) : (
+                )}
+              </div>
+              {!hasAssets && (
                 <button
-                  className="home__cta home__cta--primary home__cta--large"
                   type="button"
-                  onClick={onCreateFirstAd}
+                  className="home__skip-link"
+                  onClick={onCreateImageAd}
                 >
-                  <Icon name="auto_awesome" />
-                  <span>Create your first Ad</span>
+                  Skip for now — take me to the studio
                 </button>
               )}
-            </div>
+            </>
           )}
         </header>
       </div>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createJob } from '@/lib/job-engine/engine';
 import { InsufficientCreditsError } from '@/lib/credits-engine';
+import { ModelLockedError } from '@/lib/billing/entitlements';
 import type { JobInput, JobRow } from '@/lib/job-engine/types';
 
 export async function POST(req: NextRequest) {
@@ -31,8 +32,11 @@ export async function POST(req: NextRequest) {
     const result = await createJob(user.id, body);
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
+    if (err instanceof ModelLockedError) {
+      return NextResponse.json({ error: err.message, code: 'model_locked' }, { status: 403 });
+    }
     if (err instanceof InsufficientCreditsError) {
-      return NextResponse.json({ error: 'Insufficient credits' }, { status: 402 });
+      return NextResponse.json({ error: err.message || 'Insufficient credits' }, { status: 402 });
     }
     const message = err instanceof Error ? err.message : 'Failed to create job';
     console.error('[POST /api/jobs]', message);

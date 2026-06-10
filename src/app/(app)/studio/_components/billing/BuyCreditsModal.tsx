@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react'
 import { Modal, ModalTitle } from '../ui/Modal'
+import { Icon } from '../ui/Icon'
 import { motion } from 'framer-motion'
 import { PACKS, getPackName } from '@/lib/billing/plans'
 import { useBillingState } from '@/lib/billing/use-billing-state'
@@ -111,7 +112,10 @@ export function BuyCreditsModal({ open, onOpenChange, context, shortfall, worksp
 
         <div className="vc-modal__balance">
           <span>Current balance</span>
-          <span>{walletLoading ? '—' : available.toLocaleString()} credits</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <Icon name="credits" size={14} />
+            {walletLoading ? '—' : available.toLocaleString()} credits
+          </span>
         </div>
 
         {billingStatus === 'past_due' && (

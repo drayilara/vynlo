@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { canUseVoiceTools } from '@/lib/billing/gate';
 
 const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
 
@@ -8,6 +9,13 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  if (!(await canUseVoiceTools(user.id))) {
+    return NextResponse.json(
+      { error: "Voice tools aren't available on the free trial", code: 'model_locked' },
+      { status: 403 },
+    );
   }
 
   if (!ELEVENLABS_API_KEY) {

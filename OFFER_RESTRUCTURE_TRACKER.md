@@ -49,20 +49,102 @@ Replaces: `Sign Up → /activate paywall → access`.
 5. **Subscribe from trial** → trial credits added to wallet, trial row `redeemed`.
 6. **Existing $5-trial account (pre-migration)** → no longer expires; bar shows credits remaining, not countdown.
 
-## Batch 2 — Server-side model enforcement — `PENDING`
-entitlements.ts · gate.ts modelId check · engine.ts ModelLockedError + paid-only first-video · /api/jobs 403 `model_locked` · gate ElevenLabs TTS/voice-changer.
+## Batch 1 — `✅ DEPLOYED + VERIFIED ON PRODUCTION (2026-06-10)`
+Live E2E: fresh signup → free row → 3 trial generations (20→11cr) → real $5 purchase → upgrade-in-place (paid/61cr/no expiry) → webhook clean, dispatch lag 2-3s.
 
-**Human tests:** free user generating with non-nano model → 403 toast, no job, no credits taken; nano models work; TTS preview blocked for free; $5 user unrestricted + first-video discount; free user gets NO first-video discount.
+## Batch 2 — Server-side model enforcement — `CODE COMPLETE, AWAITING HUMAN TESTS`
+
+| Item | Status |
+|---|---|
+| `src/lib/billing/entitlements.ts` — allowlist, vendor-id normalization (deny unknown), `ModelLockedError`, `FREE_TRIAL_CREDITS` | ✅ |
+| `gate.ts` — `canGenerate(..., modelId)` model check for free kind; `canUseVoiceTools()` helper | ✅ |
+| `types.ts` — `model_locked` gate reason | ✅ |
+| `engine.ts` — gate runs at ANY credit cost; first-video requires `kind='paid'`; throws `ModelLockedError` | ✅ |
+| `/api/jobs` — 403 `{code:'model_locked'}`; 402 carries real gate message | ✅ |
+| ElevenLabs `tts` + `voice-changer` routes — 403 for free kind (sub or paid trial required) | ✅ |
+| tsc + eslint on touched files | ✅ clean |
+
+### B2.5 — client-side fixes from first B2 test round
+| Item | Status |
+|---|---|
+| `use-jobs.ts`: 403 model-gate treated as expected (console.info, no dev-overlay error) | ✅ |
+| `studio/page.tsx`: `isFirstVideo` requires `kind='paid'` — kills 70% badge + discounted labels on free trials | ✅ |
+| `use-billing-modal.ts`: `trialKind` exposed + `checkModelAllowed()` upgrade toast; `handleGenerate` runs model check BEFORE credit gate (no more wrong "Not enough credits" modal) | ✅ |
+
+### B3a — Free-exhaustion modal + compare-plans retirement
+| Item | Status |
+|---|---|
+| `FreeCreditsExhaustedModal` (new) — "You've used your free credits" + See options → /activate + Maybe later | ✅ |
+| `use-billing-modal.ts`: `free_credits_exhausted` state; insufficient-credits branch kind-aware (free→new modal, paid→plans, sub→BuyCredits); `openBuyCredits` free kind → /activate | ✅ |
+| Rendered in studio/page.tsx | ✅ |
+| compare-plans links repointed → /activate (PlanSelectionModal, settings page). **Page deletion in B4** — /compare-plans is being retired; /activate is the single pricing surface | ✅ |
+| Test account reset to free/20 | ✅ |
+
+### B3b — Locked-model affordances + trial bar polish
+| Item | Status |
+|---|---|
+| `RichPickerOption.locked` + RichPicker `onLockedSelect`; shared row renderer (desktop + mobile portal); locked rows dimmed w/ lock icon, click → toast, panel stays open | ✅ |
+| CSS: `.rich-picker__row[data-locked]` dimmed meta, no hover, muted lock icon | ✅ |
+| All 4 forms (`ImageCreateForm`, `ImageRemixForm`, `VideoCreateForm`, `VideoLipSyncForm`): `freeTrialActive` + `onLockedModelClick` props, locked mapping via entitlements | ✅ |
+| ToolPanel threads props; studio page passes `trialKind==='free'` + `checkModelAllowed` | ✅ |
+| Trial bar: kind-aware label ("Free trial · X credits left" / Upgrade), urgent ≤4cr free / ≤10cr paid | ✅ |
+| tsc clean; no new lint errors (3 pre-existing baseline) | ✅ |
+
+**Human tests (B3b):**
+1. Free user, image model picker → GPT Image 2/1.5 + Ideogram dimmed with lock icon; nano-banana rows normal
+2. Click a locked row → upgrade toast, selection unchanged, panel stays open
+3. Video + lip sync pickers → ALL rows locked for free user
+4. Trial bar reads "Free trial · X credits left · Upgrade"; goes amber at ≤4 credits
+5. Paid-trial account (ask Claude to flip) → zero locks anywhere, bar reads "Trial · X credits left · Subscribe"
+
+**Human tests (B2):** *(needs a FREE-kind account — fresh signup, or ask Claude to reset your test account back to free/20cr)*
+1. Free user picks GPT Image / Ideogram in studio → generate → toast "This model isn't available on the free trial", no job created, credits unchanged
+2. Free user picks a video model → generate → same block
+3. Free user generates with nano-banana-2 / nano-banana-pro → works normally
+4. Free user opens lip sync audio config → TTS preview → blocked (403)
+5. $5 (paid) trial user → all models + TTS work; first video gets discount rates
+6. Free user video attempt confirms NO first-video discount leaks (blocked before pricing anyway)
 
 ## Batch 3 — Studio UI gating, modals, credits bar — `PENDING`
 useBillingModal trialKind + `free_credits_exhausted` + checkModelAllowed toast · RichPicker locked affordance · forms locked options + video tool lock · FreeCreditsExhaustedModal · credits bar polish · ActivationModal 402 handling.
 
 **Human tests:** lock affordances visible for free user; locked-model click → toast with Upgrade link; 0-credit generate → exhausted modal → /activate; $5 user sees no locks; bar urgent when low; subscriber sees no bar.
 
-## Batch 4 — /activate redesign + activation paywall + copy — `PENDING`
-3-way toggle page (new guard, trial tab hidden when used) · ActivationModal unlock modal at video step · copy sweep (signup/signin, plans page, faq.ts, settings).
+## Batch 4 — /activate redesign + activation paywall + copy — `CODE COMPLETE, AWAITING HUMAN TESTS`
 
-**Human tests:** /activate as free user shows trial toggle → $5 checkout; trial tab hidden after use; subscriber redirected home; full activation flow: images generate → video step unlock modal → $5 checkout → video generates.
+| Item | Status |
+|---|---|
+| `IntervalToggle` → 3-way `[$5 Trial \| Monthly \| Yearly]` (`showTrial` prop, `PricingTab` type); PlanSelectionModal + /plans consumers updated | ✅ |
+| /activate: trial tab default, focused trial card (50cr · every model · no time limit), trial segment hidden when used, heading "Choose how to start", bottom trial section removed | ✅ |
+| `UnlockVideoModal` (new): "Your ad is ready to render" — direct $5 checkout + InitiateCheckout pixel, plans link → /activate | ✅ |
+| ActivationModal: free kind at video step → unlock modal (studio form prefilled in background); 402 mid-flow → FreeCreditsExhaustedModal (new `JobSubmitError` carries status) | ✅ |
+| Deleted: `/compare-plans` page, dead `StepVideo.tsx` — zero remaining references | ✅ |
+| Copy sweep: signup/signin trust lines, /plans 48h line, faq.ts trial answer, settings kind-aware detail + Upgrade CTA | ✅ |
+| tsc clean; no new lint errors | ✅ |
+| Test account reset to free/20 | ✅ |
+
+**Human tests (B4):**
+1. /activate as free user → 3-way toggle, **Yearly tab selected by default** (trial segment visible) → switching to $5 Trial shows focused trial card → "Start for $5" opens checkout (sandbox locally)
+2. Toggle Monthly/Yearly → plan grid as before
+3. Activation flow: images generate → "Create video in studio" → **"Your ad is ready to render" modal** → "Unlock for $5" opens checkout; "see plans" → /activate
+4. After sandbox $5 purchase → /activate → trial segment GONE (Monthly/Yearly only)
+5. With low credits (ask Claude to set) → activation image step → exhausted modal, not raw error
+6. Signup page: "No credit card needed · Free credits to start"; no "48 hours" anywhere; /compare-plans → 404
+7. Settings as free user → "You're on the free trial — X credits left." + Upgrade → /activate
+
+**After tests pass: bundle deploy of B2+B2.5+B3a+B3b+B4** (build → commit → push; same procedure as B1).
+
+### B4 polish rounds (all user-approved + tested)
+- B4.1 rescue chip ("Keep $X/yr — go annual", amber, flips toggle) on /activate + /plans
+- B4.2 trial card "keep testing" copy; yearly default tab; Starter seats badge removed
+- B4.3 credits icon → `GiTwoCoins` via Icon override (`name="credits"`), used in bar/menu/modals
+- B4.4 SOTA workspace rename (greyscale focus, auto-select, blur-save, kbd hints, spinner)
+- B4.5 SOTA profile menu (identity header, billing context + action chip, dividers)
+- B4.6 Crisp clickable over modals (pointer-events + interact-outside guard)
+- B4.7 tertiary escape hatches: unlock modal "Skip for now" + home "take me to the studio"
+- "Paid trial" naming in bar + settings
+
+> **B4 ALL HUMAN TESTS PASSING (2026-06-10). Bundle deploy executing.**
 
 ## Batch 5 — Backfill + docs + events — `PENDING`
 Backfill free rows for `none` workspaces (no sub, no trial row) · pricing.md/scripts/docs · Meta event stream verification.

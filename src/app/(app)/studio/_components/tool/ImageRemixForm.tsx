@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { isModelAllowedForFreeTrial } from '@/lib/billing/entitlements';
 import type { RemixState } from '@/app/(app)/studio/_lib/types';
 import { useActors } from '@/app/(app)/studio/_lib/use-actors';
 import dynamic from 'next/dynamic';
@@ -23,6 +24,8 @@ import { getCreditRate, formatCreditLabel } from '@/app/(app)/studio/_lib/credit
 interface ImageRemixFormProps {
   state: RemixState;
   set: (patch: Partial<RemixState>) => void;
+  freeTrialActive?: boolean;
+  onLockedModelClick?: (modelId: string) => void;
 }
 
 /* Build rich picker options for image.edit models */
@@ -43,8 +46,13 @@ function buildPickerOptions(): RichPickerOption[] {
 
 const PICKER_OPTIONS = buildPickerOptions();
 
-export function ImageRemixForm({ state, set }: ImageRemixFormProps) {
+export function ImageRemixForm({ state, set, freeTrialActive, onLockedModelClick }: ImageRemixFormProps) {
   const [expanded, setExpanded] = useState(false);
+
+  const pickerOptions = useMemo(() => {
+    if (!freeTrialActive) return PICKER_OPTIONS;
+    return PICKER_OPTIONS.map(o => ({ ...o, locked: !isModelAllowedForFreeTrial(o.id) }));
+  }, [freeTrialActive]);
   const [actorPickerOpen, setActorPickerOpen] = useState(false);
   const { systemActors, userActors, favoriteIds, toggleFavorite, uploadActor, deleteActor, renameActor } = useActors();
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
@@ -178,7 +186,8 @@ export function ImageRemixForm({ state, set }: ImageRemixFormProps) {
         <RichPicker
           value={state.model}
           onChange={handleModelChange}
-          options={PICKER_OPTIONS}
+          options={pickerOptions}
+          onLockedSelect={onLockedModelClick}
           autoOption={{
             label: 'Auto',
             description: 'We choose the best model for your prompt',

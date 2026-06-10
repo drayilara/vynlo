@@ -241,6 +241,7 @@ export interface RichPickerOption {
   descriptor: string;
   credits: string;
   badge?: string;
+  locked?: boolean;
 }
 
 export interface AssetPayload {

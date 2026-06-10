@@ -32,6 +32,7 @@ import { useBillingModal } from '@/lib/billing/use-billing-modal';
 import { refreshBillingStateCache } from '@/lib/billing/use-billing-state';
 import { BuyCreditsModal } from './_components/billing/BuyCreditsModal';
 import { PlanSelectionModal } from './_components/billing/PlanSelectionModal';
+import { FreeCreditsExhaustedModal } from './_components/billing/FreeCreditsExhaustedModal';
 import { useActors } from './_lib/use-actors';
 
 export default function StudioPage() {
@@ -56,12 +57,14 @@ export default function StudioPage() {
   const billing = useBillingModal();
   const { checkAndGenerate } = billing;
 
-  // First-video at cost: trial users who haven't generated a video yet.
+  // First-video at cost: PAID trial users who haven't generated a video yet.
+  // Free-kind trials never qualify (video models are locked for them).
   // Local flag hides the discount immediately after the first video is fired off.
   const [firstVideoFired, setFirstVideoFired] = useState(false);
   const isFirstVideo =
     !firstVideoFired &&
     billing.billingState?.type === 'trial_active' &&
+    billing.billingState.trial.kind === 'paid' &&
     !billing.billingState.trial.first_video_generated;
   const { uploadActor, isAdmin } = useActors();
   const pendingEvent = useStudioFormStore(s => s.pendingEvent);
@@ -380,19 +383,25 @@ export default function StudioPage() {
     // Read it from the form store directly (same pattern as generate()).
     const f = useStudioFormStore.getState().forms;
     let cost = 0;
+    let modelId = '';
     if (media === 'image') {
       const ctrl = editTool === 'remix' ? f.remix.controls : f.imageCreate.controls;
       const mid = editTool === 'remix'
         ? resolveImageModel(f.remix.model)
         : resolveImageModel(f.imageCreate.model);
+      modelId = mid;
       cost = getCreditCost(mid, editTool === 'remix' ? 'image.remix' : 'image.create', { resolution: ctrl.resolution as string, quality: ctrl.quality as string });
     } else if (editTool === 'create') {
-      cost = getCreditCost(f.videoCreate.model || 'seedance2', 'video', { quality: f.videoCreate.quality, draft: f.videoCreate.draftMode, duration: f.videoCreate.duration, firstVideo: isFirstVideo });
+      modelId = f.videoCreate.model || 'seedance2';
+      cost = getCreditCost(modelId, 'video', { quality: f.videoCreate.quality, draft: f.videoCreate.draftMode, duration: f.videoCreate.duration, firstVideo: isFirstVideo });
     } else if (editTool === 'lipsync') {
-      cost = getCreditCost(f.lipsync.model || 'seedance2', 'lipsync', { resolution: f.lipsync.resolution, draft: f.lipsync.draftMode, duration: f.lipsync.audioConfig?.duration, firstVideo: isFirstVideo });
+      modelId = f.lipsync.model || 'seedance2';
+      cost = getCreditCost(modelId, 'lipsync', { resolution: f.lipsync.resolution, draft: f.lipsync.draftMode, duration: f.lipsync.audioConfig?.duration, firstVideo: isFirstVideo });
     }
+    // Model entitlement first — a locked model must never surface as "not enough credits"
+    if (modelId && !billing.checkModelAllowed(modelId)) return;
     checkAndGenerate(cost * numGenerations, generate);
-  }, [generate, media, editTool, checkAndGenerate, numGenerations, isFirstVideo]);
+  }, [generate, media, editTool, checkAndGenerate, billing.checkModelAllowed, numGenerations, isFirstVideo]);
 
   // Derive mismatch modal data during render (rerender-derived-state-no-effect)
   const mismatchCurrentModel = mismatch ? MODELS_LIPSYNC.find(m => m.id === mismatch.modelId) : undefined;
@@ -413,6 +422,8 @@ export default function StudioPage() {
       onNumGenerationsChange={setNumGenerations}
       maxGenerations={isFirstVideo && media === 'video' ? 1 : genLimits.max}
       isFirstVideo={isFirstVideo}
+      freeTrialActive={billing.trialKind === 'free'}
+      onLockedModelClick={billing.checkModelAllowed}
     />
   );
 
@@ -526,6 +537,11 @@ export default function StudioPage() {
         onOpenChange={(open) => { if (!open) billing.close(); }}
         context={billing.modalState?.type === 'plan_selection' ? billing.modalState.context : 'resubscribe'}
         lockedCredits={billing.billingState?.type === 'trial_locked' ? billing.billingState.trial.credits : undefined}
+        workspaceId={billing.workspaceId}
+      />
+      <FreeCreditsExhaustedModal
+        open={billing.modalState?.type === 'free_credits_exhausted'}
+        onOpenChange={(open) => { if (!open) billing.close(); }}
         workspaceId={billing.workspaceId}
       />
 

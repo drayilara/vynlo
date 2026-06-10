@@ -12,6 +12,8 @@ interface RichPickerProps {
   value: string;
   onChange: (value: string) => void;
   options: RichPickerOption[];
+  /** Called when a locked option is clicked; the panel stays open and the selection is unchanged. */
+  onLockedSelect?: (id: string) => void;
   autoOption?: {
     label: string;
     description: string;
@@ -20,7 +22,7 @@ interface RichPickerProps {
   };
 }
 
-export function RichPicker({ value, onChange, options, autoOption }: RichPickerProps) {
+export function RichPicker({ value, onChange, options, onLockedSelect, autoOption }: RichPickerProps) {
   const { isMobile } = useStudio();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -74,6 +76,41 @@ export function RichPicker({ value, onChange, options, autoOption }: RichPickerP
 
   const isAuto = value === 'auto';
   const selected = isAuto ? null : options.find(o => o.id === value);
+
+  const renderModelRow = (opt: RichPickerOption) => (
+    <button
+      key={opt.id}
+      type="button"
+      className="rich-picker__row"
+      data-active={value === opt.id}
+      data-locked={opt.locked || undefined}
+      onClick={() => {
+        if (opt.locked) {
+          onLockedSelect?.(opt.id);
+          return;
+        }
+        onChange(opt.id);
+        setOpen(false);
+      }}
+    >
+      <div className="rich-picker__row-meta">
+        <div className="rich-picker__row-top">
+          <span className="rich-picker__row-name">{opt.name}</span>
+          {opt.badge && (
+            <span className="rich-picker__badge">{opt.badge}</span>
+          )}
+        </div>
+        <span className="rich-picker__row-sub">
+          {opt.provider}
+        </span>
+      </div>
+      {opt.locked ? (
+        <Icon name="lock" className="rich-picker__lock" />
+      ) : (
+        value === opt.id && <Icon name="check" className="rich-picker__check" />
+      )}
+    </button>
+  );
 
   let triggerLabel: string;
   let triggerSub: string;
@@ -141,28 +178,7 @@ export function RichPicker({ value, onChange, options, autoOption }: RichPickerP
           )}
 
           {/* Model options */}
-          {options.map(opt => (
-            <button
-              key={opt.id}
-              type="button"
-              className="rich-picker__row"
-              data-active={value === opt.id}
-              onClick={() => { onChange(opt.id); setOpen(false); }}
-            >
-              <div className="rich-picker__row-meta">
-                <div className="rich-picker__row-top">
-                  <span className="rich-picker__row-name">{opt.name}</span>
-                  {opt.badge && (
-                    <span className="rich-picker__badge">{opt.badge}</span>
-                  )}
-                </div>
-                <span className="rich-picker__row-sub">
-                  {opt.provider}
-                </span>
-              </div>
-              {value === opt.id && <Icon name="check" className="rich-picker__check" />}
-            </button>
-          ))}
+          {options.map(renderModelRow)}
         </div>
       )}
 
@@ -196,28 +212,7 @@ export function RichPicker({ value, onChange, options, autoOption }: RichPickerP
                 <div className="rich-picker__section-label">Models</div>
               </>
             )}
-            {options.map(opt => (
-              <button
-                key={opt.id}
-                type="button"
-                className="rich-picker__row"
-                data-active={value === opt.id}
-                onClick={() => { onChange(opt.id); setOpen(false); }}
-              >
-                <div className="rich-picker__row-meta">
-                  <div className="rich-picker__row-top">
-                    <span className="rich-picker__row-name">{opt.name}</span>
-                    {opt.badge && (
-                      <span className="rich-picker__badge">{opt.badge}</span>
-                    )}
-                  </div>
-                  <span className="rich-picker__row-sub">
-                    {opt.provider}
-                  </span>
-                </div>
-                {value === opt.id && <Icon name="check" className="rich-picker__check" />}
-              </button>
-            ))}
+            {options.map(renderModelRow)}
           </div>
         </div>,
         document.body,

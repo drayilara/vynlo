@@ -11,6 +11,7 @@ import {
   HEYGEN_RESOLUTIONS,
 } from '@/app/(app)/studio/_lib/data';
 import { getCreditRate, formatCreditLabel } from '@/app/(app)/studio/_lib/credit-config';
+import { isModelAllowedForFreeTrial } from '@/lib/billing/entitlements';
 import { MODEL_RULES } from '@/app/(app)/studio/_lib/validation';
 import { useActors } from '@/app/(app)/studio/_lib/use-actors';
 import { FieldLabel } from '../ui/FieldLabel';
@@ -45,6 +46,8 @@ interface VideoLipSyncFormProps {
   state: LipSyncState;
   set: (patch: Partial<LipSyncState>) => void;
   isFirstVideo?: boolean;
+  freeTrialActive?: boolean;
+  onLockedModelClick?: (modelId: string) => void;
 }
 
 const MODE_ICONS: Record<string, string> = {
@@ -70,15 +73,22 @@ function downloadAudio(url: string, mode: string) {
   document.body.removeChild(a);
 }
 
-export function VideoLipSyncForm({ state, set, isFirstVideo }: VideoLipSyncFormProps) {
-  // Override picker credit labels when first-video pricing applies
+export function VideoLipSyncForm({ state, set, isFirstVideo, freeTrialActive, onLockedModelClick }: VideoLipSyncFormProps) {
+  // Override picker credit labels when first-video pricing applies;
+  // mark models locked for free-kind trials
   const lipSyncModelOptions = useMemo(() => {
-    if (!isFirstVideo) return MODELS_LIPSYNC;
-    return MODELS_LIPSYNC.map(o => {
-      const { mode, rate, surcharge } = getCreditRate(o.id, 'lipsync', { firstVideo: true });
-      return { ...o, credits: formatCreditLabel(mode, rate, surcharge) };
-    });
-  }, [isFirstVideo]);
+    let opts = MODELS_LIPSYNC;
+    if (isFirstVideo) {
+      opts = opts.map(o => {
+        const { mode, rate, surcharge } = getCreditRate(o.id, 'lipsync', { firstVideo: true });
+        return { ...o, credits: formatCreditLabel(mode, rate, surcharge) };
+      });
+    }
+    if (freeTrialActive) {
+      opts = opts.map(o => ({ ...o, locked: !isModelAllowedForFreeTrial(o.id) }));
+    }
+    return opts;
+  }, [isFirstVideo, freeTrialActive]);
 
   const [audioModalOpen, setAudioModalOpen] = useState(false);
   const [promptExpanded, setPromptExpanded] = useState(false);
@@ -235,6 +245,7 @@ export function VideoLipSyncForm({ state, set, isFirstVideo }: VideoLipSyncFormP
             set(patch);
           }}
           options={lipSyncModelOptions}
+          onLockedSelect={onLockedModelClick}
         />
       </div>
 

@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth/AuthProvider'
 import { useWorkspace } from '@/lib/workspace/WorkspaceProvider'
 import { useBillingState } from '@/lib/billing/use-billing-state'
 import { PLANS, PACKS } from '@/lib/billing/plans'
-import { IntervalToggle } from '@/app/(app)/studio/_components/billing/IntervalToggle'
+import { IntervalToggle, type PricingTab } from '@/app/(app)/studio/_components/billing/IntervalToggle'
 import { toast } from 'sonner'
 import { trackMeta, identifyUser } from '@/lib/meta-pixel'
 import type { PlanInterval, PlanName } from '@/lib/billing/types'
@@ -26,7 +26,7 @@ export default function ActivatePage() {
   const { user, signOut } = useAuth()
   const router = useRouter()
   const { state, isLoading } = useBillingState(workspaceId)
-  const [interval, setInterval] = useState<PlanInterval>('yearly')
+  const [tab, setTab] = useState<PricingTab>('yearly')
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [openFaq, setOpenFaq] = useState<number | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -55,6 +55,10 @@ export default function ActivatePage() {
   const trialUsed = !!state &&
     (state.type === 'trial_active' || state.type === 'trial_locked') &&
     state.trial.kind === 'paid'
+
+  // Trial is the default tab; falls back to yearly when the trial is used up
+  const effectiveTab: PricingTab = trialUsed && tab === 'trial' ? 'yearly' : tab
+  const interval: PlanInterval = effectiveTab === 'trial' ? 'yearly' : effectiveTab
 
   async function handleCheckout(productId: string) {
     // ── Meta Pixel: fire InitiateCheckout, sharing one event_id with the CAPI event ──
@@ -131,17 +135,39 @@ export default function ActivatePage() {
 
       <div className="activate__content">
         {/* ── Section 1: Plans ── */}
-        <h1 className="activate__heading">Choose your plan</h1>
+        <h1 className="activate__heading">Choose how to start</h1>
         <p className="activate__sub">
-          Pick a plan to start creating, or try Vynlo with a small credit pack.
+          {trialUsed
+            ? 'Pick a plan to keep creating.'
+            : 'Try Vynlo for $5, or pick a plan to start creating.'}
         </p>
 
         <p className="activate__social-proof">Trusted by 500+ brands creating ads with AI</p>
 
         <div className="activate__plans">
-          <IntervalToggle value={interval} onChange={setInterval} />
+          <IntervalToggle value={effectiveTab} onChange={setTab} showTrial={!trialUsed} />
 
-          {/* Plan cards */}
+          {effectiveTab === 'trial' ? (
+            /* Focused trial card */
+            <div className="activate__trial" style={{ marginTop: 0 }}>
+              <h2 className="activate__trial-heading">Not ready to commit?</h2>
+              <p className="activate__trial-sub">
+                Keep testing — {TRIAL_PACK.credits} more credits · every model · no time limit
+              </p>
+              <p className="activate__trial-value">
+                Videos, images and lip sync. Credits transfer to your wallet if you subscribe.
+              </p>
+              <button
+                type="button"
+                className="activate__trial-cta"
+                disabled={checkoutLoading}
+                onClick={() => handleCheckout(TRIAL_PACK.productId)}
+              >
+                Keep testing for ${TRIAL_PACK.price}
+              </button>
+            </div>
+          ) : (
+          /* Plan cards */
           <div className="activate__plan-grid">
             {PLANS.map(plan => {
               const tier = plan[interval]
@@ -167,7 +193,14 @@ export default function ActivatePage() {
                     </div>
                   ) : (
                     <div className="activate__plan-equiv">
-                      <span className="activate__plan-loss">You lose ${plan.yearly.savings}/yr vs annual</span>
+                      <button
+                        type="button"
+                        className="activate__plan-rescue"
+                        onClick={() => setTab('yearly')}
+                      >
+                        <span className="material-symbols-outlined">bolt</span>
+                        Keep ${plan.yearly.savings}/yr — go annual
+                      </button>
                     </div>
                   )}
 
@@ -178,7 +211,7 @@ export default function ActivatePage() {
                   <div className="activate__plan-features">
                     <div className="activate__plan-feature">
                       <span className="material-symbols-outlined activate__plan-check">check</span>
-                      <span>{feat.seats === '1' ? `${feat.seats} team seat` : `${feat.seats} team seats`} <span className="activate__plan-soon">coming soon</span></span>
+                      <span>{feat.seats === '1' ? `${feat.seats} team seat` : `${feat.seats} team seats`}{feat.seats !== '1' && <> <span className="activate__plan-soon">coming soon</span></>}</span>
                     </div>
                     <div className="activate__plan-feature">
                       <span className="material-symbols-outlined activate__plan-check">check</span>
@@ -219,31 +252,8 @@ export default function ActivatePage() {
               )
             })}
           </div>
+          )}
         </div>
-
-        {!trialUsed && (
-          <>
-            {/* Divider */}
-            <div className="activate__divider">or</div>
-
-            {/* Trial card */}
-            <div className="activate__trial">
-              <h2 className="activate__trial-heading">Try Vynlo first</h2>
-              <p className="activate__trial-sub">
-                Videos and images. No time limit. No subscription.
-              </p>
-              <p className="activate__trial-value">The fastest way to see if Vynlo works for your brand</p>
-              <button
-                type="button"
-                className="activate__trial-cta"
-                disabled={checkoutLoading}
-                onClick={() => handleCheckout(TRIAL_PACK.productId)}
-              >
-                Start trial for ${TRIAL_PACK.price}
-              </button>
-            </div>
-          </>
-        )}
 
         {/* ── Section 2: FAQ ── */}
         <div className="activate__faq">

@@ -1,11 +1,13 @@
 'use client';
 
 import { IoVideocam } from 'react-icons/io5';
+import { GiTwoCoins } from 'react-icons/gi';
 import type { ComponentType } from 'react';
 
 const REACT_ICON_OVERRIDES: Record<string, ComponentType<{ size?: number | string }>> = {
   movie: IoVideocam,
   videocam: IoVideocam,
+  credits: GiTwoCoins,
 };
 
 interface IconProps {

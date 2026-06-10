@@ -24,8 +24,13 @@ export function Modal({ open, onOpenChange, children, width = 420, preventDismis
           className="vc-modal__content"
           onClick={e => e.stopPropagation()}
           style={{ maxWidth: width }}
+          onInteractOutside={(e) => {
+            if (preventDismiss) { e.preventDefault(); return; }
+            // Opening the Crisp support widget must not dismiss the modal
+            const target = e.target as HTMLElement | null;
+            if (target?.closest?.('.crisp-client')) e.preventDefault();
+          }}
           {...(preventDismiss && {
-            onInteractOutside: (e: Event) => e.preventDefault(),
             onEscapeKeyDown: (e: KeyboardEvent) => e.preventDefault(),
           })}
         >

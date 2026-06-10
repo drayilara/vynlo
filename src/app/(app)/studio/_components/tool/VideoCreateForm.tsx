@@ -7,6 +7,7 @@ import {
   VIDEO_QUALITY,
 } from '@/app/(app)/studio/_lib/data';
 import { getCreditRate, formatCreditLabel } from '@/app/(app)/studio/_lib/credit-config';
+import { isModelAllowedForFreeTrial } from '@/lib/billing/entitlements';
 import { getModelCaps, clampToModel } from '@/app/(app)/studio/_lib/video-utils';
 import { MODEL_RULES } from '@/app/(app)/studio/_lib/validation';
 import { toast } from 'sonner';
@@ -23,19 +24,28 @@ interface VideoCreateFormProps {
   state: VideoCreateState;
   set: (patch: Partial<VideoCreateState>) => void;
   isFirstVideo?: boolean;
+  freeTrialActive?: boolean;
+  onLockedModelClick?: (modelId: string) => void;
 }
 
-export function VideoCreateForm({ state, set, isFirstVideo }: VideoCreateFormProps) {
+export function VideoCreateForm({ state, set, isFirstVideo, freeTrialActive, onLockedModelClick }: VideoCreateFormProps) {
   const caps = getModelCaps(state.model);
 
-  // Override picker credit labels when first-video pricing applies
+  // Override picker credit labels when first-video pricing applies;
+  // mark models locked for free-kind trials
   const modelOptions = useMemo(() => {
-    if (!isFirstVideo) return VIDEO_MODEL_OPTIONS;
-    return VIDEO_MODEL_OPTIONS.map(o => {
-      const { mode, rate, surcharge } = getCreditRate(o.id, 'video', { firstVideo: true });
-      return { ...o, credits: formatCreditLabel(mode, rate, surcharge) };
-    });
-  }, [isFirstVideo]);
+    let opts = VIDEO_MODEL_OPTIONS;
+    if (isFirstVideo) {
+      opts = opts.map(o => {
+        const { mode, rate, surcharge } = getCreditRate(o.id, 'video', { firstVideo: true });
+        return { ...o, credits: formatCreditLabel(mode, rate, surcharge) };
+      });
+    }
+    if (freeTrialActive) {
+      opts = opts.map(o => ({ ...o, locked: !isModelAllowedForFreeTrial(o.id) }));
+    }
+    return opts;
+  }, [isFirstVideo, freeTrialActive]);
   const [expanded, setExpanded] = useState(false);
 
   // Clamp values when model changes — runs as effect, not during render
@@ -119,6 +129,7 @@ export function VideoCreateForm({ state, set, isFirstVideo }: VideoCreateFormPro
           value={state.model}
           onChange={(v) => set({ model: v as VideoModel })}
           options={modelOptions}
+          onLockedSelect={onLockedModelClick}
         />
       </div>
 

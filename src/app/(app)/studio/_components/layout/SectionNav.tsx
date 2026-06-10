@@ -13,6 +13,8 @@ interface SectionNavProps {
   onMedia: (m: string) => void;
   creditBalance?: number;
   creditsLoading?: boolean;
+  planLabel?: string | null;
+  creditAction?: { label: string; onClick: () => void } | null;
   section: string;
   onSection: (s: string) => void;
   showLogo?: boolean;
@@ -25,6 +27,8 @@ export function SectionNav({
   onMedia,
   creditBalance,
   creditsLoading,
+  planLabel,
+  creditAction,
   section,
   onSection,
   showLogo,
@@ -171,10 +175,44 @@ export function SectionNav({
             <>
               <div className="nav__menu-backdrop" onClick={() => setMenuOpen(false)} />
               <div className="nav__menu">
-                <div className="nav__menu-balance">
-                  <span>Credits</span>
-                  <span>{creditsLoading ? '—' : (creditBalance ?? 0).toLocaleString()}</span>
+                <div className="nav__menu-header">
+                  <span className="nav__menu-avatar">
+                    {(user?.user_metadata?.full_name ?? user?.email)
+                      ? (user?.user_metadata?.full_name ?? user?.email ?? '').slice(0, 2).toUpperCase()
+                      : <span className="material-symbols-outlined" style={{ fontSize: 16 }}>person</span>}
+                  </span>
+                  <div className="nav__menu-id">
+                    <span className="nav__menu-name">
+                      {user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? user?.email?.split('@')[0] ?? 'Guest'}
+                    </span>
+                    {user?.email && <span className="nav__menu-email">{user.email}</span>}
+                  </div>
                 </div>
+                <div className="nav__menu-divider" />
+                <div className="nav__menu-balance">
+                  <div className="nav__menu-balance-row">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <Icon name="credits" size={14} />
+                      Credits
+                    </span>
+                    <span>{creditsLoading ? '—' : (creditBalance ?? 0).toLocaleString()}</span>
+                  </div>
+                  {(planLabel || creditAction) && (
+                    <div className="nav__menu-plan-row">
+                      <span>{planLabel}</span>
+                      {creditAction && (
+                        <button
+                          type="button"
+                          className="nav__menu-action"
+                          onClick={() => { setMenuOpen(false); creditAction.onClick(); }}
+                        >
+                          {creditAction.label}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="nav__menu-divider" />
                 <button
                   className="nav__menu-item"
                   type="button"
