@@ -5,8 +5,9 @@
  *
  * States:
  *   none          — Fresh user, no billing history (default)
- *   trial_active  — Active trial with 50 credits, expires in 48h
- *   trial_locked  — Locked trial (expired), 35 credits preserved
+ *   free_trial    — Free starter trial: 20 credits, nano models only, no clock
+ *   trial_active  — Paid ($5) trial: 50 credits, every model, no clock
+ *   trial_locked  — Locked legacy 48h trial, 35 credits preserved
  *   active        — Active subscription (Starter Monthly, 200 credits)
  *   canceled      — Canceled sub, access until period end, 150 credits
  *   past_due      — Past due sub (payment retry), 80 credits
@@ -45,7 +46,6 @@ const db = createClient(
 const now = new Date()
 const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
 const periodEndPast = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()
-const trialExpires = new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString()
 const trialExpired = new Date(now.getTime() - 60 * 60 * 1000).toISOString()
 
 async function ok(promise, label) {
@@ -62,16 +62,22 @@ const states = {
     console.log('\n→ State: none (fresh user, redirects to /activate)')
   },
 
+  free_trial: async () => {
+    await ok(db.from('wallets').update({ balance: 0, reserved: 0 }).eq('workspace_id', WS_ID), 'wallet → 0')
+    await ok(db.from('trial_credits').upsert({ workspace_id: WS_ID, kind: 'free', credits: 20, status: 'active', expires_at: null, first_video_generated: false, redeemed_at: null }), 'trial → free (20 credits)')
+    console.log('\n→ State: free trial (20 credits, nano models only, no clock)')
+  },
+
   trial_active: async () => {
     await ok(db.from('wallets').update({ balance: 0, reserved: 0 }).eq('workspace_id', WS_ID), 'wallet → 0')
-    await ok(db.from('trial_credits').insert({ workspace_id: WS_ID, credits: 50, status: 'active', expires_at: trialExpires }), 'trial → active (50 credits)')
-    console.log('\n→ State: trial_active (50 credits, expires in 48h)')
+    await ok(db.from('trial_credits').upsert({ workspace_id: WS_ID, kind: 'paid', credits: 50, status: 'active', expires_at: null, first_video_generated: false, redeemed_at: null }), 'trial → paid (50 credits)')
+    console.log('\n→ State: paid trial (50 credits, every model, no clock)')
   },
 
   trial_locked: async () => {
     await ok(db.from('wallets').update({ balance: 0, reserved: 0 }).eq('workspace_id', WS_ID), 'wallet → 0')
-    await ok(db.from('trial_credits').insert({ workspace_id: WS_ID, credits: 35, status: 'locked', expires_at: trialExpired }), 'trial → locked (35 credits)')
-    console.log('\n→ State: trial_locked (35 credits preserved, trial expired)')
+    await ok(db.from('trial_credits').upsert({ workspace_id: WS_ID, kind: 'paid', credits: 35, status: 'locked', expires_at: trialExpired }), 'trial → locked (35 credits)')
+    console.log('\n→ State: trial_locked (legacy 48h trial, 35 credits preserved)')
   },
 
   active: async () => {

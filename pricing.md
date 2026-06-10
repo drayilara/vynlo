@@ -101,10 +101,17 @@ A typical image at 2K (Nano Banana 2):
 
 ---
 
-## Trial
+## Free trial (signup default)
 
-- **$5 for 50 credits** -- 48 hours of full platform access, no subscription required
-- If you subscribe within the trial window, remaining trial credits transfer to your wallet
+- **20 free credits** provisioned automatically on signup -- no credit card, no clock
+- Models limited to **Nano Banana 2** and **Nano Banana Pro** (images only; video, lip sync, and other models are locked with upgrade affordances)
+- Designed to cover the "Create your first Ad" activation flow up to the video step, where the $5 trial is offered
+
+## Paid trial ($5)
+
+- **$5 once for 50 credits** -- every model, no time limit, no subscription required
+- One per workspace; remaining free credits roll over (e.g. 3 left + 50 = 53)
+- If you subscribe later, remaining trial credits transfer to your wallet
 - First video generation gets at-cost pricing (reduced credit rates)
 
 ---

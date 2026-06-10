@@ -146,7 +146,25 @@ useBillingModal trialKind + `free_credits_exhausted` + checkModelAllowed toast �
 
 > **B4 ALL HUMAN TESTS PASSING (2026-06-10). Bundle deploy executing.**
 
-## Batch 5 — Backfill + docs + events — `PENDING`
-Backfill free rows for `none` workspaces (no sub, no trial row) · pricing.md/scripts/docs · Meta event stream verification.
+## Bundle deploy — `✅ LIVE (commit e9cb54c, 2026-06-10)`
+B2+B2.5+B3a+B3b+B4 pushed in one commit (41 files). Post-deploy sweep clean: site 200, zero billing_events errors, zero unprocessed events, no wrongly-locked rows. The full new offer structure is now live in production: model gating, exhaustion modals, /activate 3-way toggle, activation paywall + escape hatches.
 
-**Human tests:** old never-paid account → enters app with 20 credits; revoked/canceled accounts unchanged; Events Manager shows CompleteRegistration → StartTrial → Subscribe correctly deduped.
+**User live smoke test:** locked models as free user · /activate toggle · unlock modal renders at activation video step · /compare-plans 404.
+
+**REMAINING: Batch 5 only** (backfill old `none` accounts, docs/scripts, Meta events verification).
+
+## Batch 5 — Backfill + docs + events — `✅ COMPLETE (2026-06-10)`
+
+| Item | Status |
+|---|---|
+| Backfill: **62 never-paid workspaces** granted free/20 rows (excluded: any non-archived sub incl. revoked). Idempotent record at `supabase/migrations/023_backfill_free_trials.sql`; applied via service script | ✅ |
+| `pricing.md`: free trial + paid trial sections (no more 48h) | ✅ |
+| `scripts/reset-billing.mjs`: new `free_trial` state; `trial_active` → paid kind/no clock; legacy lock state kept | ✅ |
+| Meta events verification | ⬜ user: Events Manager — CompleteRegistration (signup), StartTrial ($5 purchase, deduped browser+CAPI), Subscribe |
+
+**Human tests (B5):** log in as an old never-paid account → enters app with 20 credits, model gating applies; revoked/canceled accounts unchanged (no trial granted); Meta Events Manager shows the correct deduped stream for a fresh funnel run.
+
+---
+
+# PROJECT STATUS: ALL 5 BATCHES SHIPPED 🎉
+The free-access funnel is fully live: `Sign Up → 20 free credits (nano-only) → limit moment → $5 trial lead / plans → conversion`. Remaining watch items: Meta Events Manager verification (user), conversion data over the coming days.
