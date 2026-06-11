@@ -32,6 +32,8 @@ interface ToolPanelProps {
   isFirstVideo?: boolean;
   freeTrialActive?: boolean;
   onLockedModelClick?: (modelId: string) => void;
+  /** One-time attention pulse on the Generate button (post-setup handoff) */
+  ctaPulse?: boolean;
 }
 
 export function ToolPanel({
@@ -48,6 +50,7 @@ export function ToolPanel({
   isFirstVideo,
   freeTrialActive,
   onLockedModelClick,
+  ctaPulse = false,
 }: ToolPanelProps) {
   const { isMobile, setMedia } = useStudio();
   const isImage = media === 'image';
@@ -154,7 +157,7 @@ export function ToolPanel({
             max={maxGenerations}
           />
           <div className="tool__cta-wrap">
-            <button className="btn-primary" onClick={onGenerate} type="button" disabled={submitting}>
+            <button className={`btn-primary${ctaPulse ? ' btn-primary--pulse' : ''}`} onClick={onGenerate} type="button" disabled={submitting}>
               {submitting ? (
                 <Icon name="progress_activity" className="spin" />
               ) : (

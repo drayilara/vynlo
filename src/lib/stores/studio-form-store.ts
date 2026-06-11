@@ -59,15 +59,36 @@ interface StudioFormStore {
   toolPerMedia: Record<string, string | null>;
   forms: FormsState;
   toolW: number;
-  /** Ephemeral event — not persisted, lives only in memory */
-  pendingEvent: string | null;
   setTool: (media: string, tool: string | null) => void;
   patchForm: (key: string, patch: Record<string, unknown>) => void;
   setForms: (forms: FormsState) => void;
   setToolW: (w: number) => void;
-  emitEvent: (event: string) => void;
-  clearEvent: () => void;
   loadFromDb: (userId: string) => Promise<void>;
+}
+
+/* ── DB hydration re-apply hook ── */
+
+let pendingReapply: (() => void) | null = null;
+
+/**
+ * Registers a one-shot callback invoked when the next `loadFromDb` settles —
+ * `loadFromDb` REPLACES forms (stripping media refs), so a patch made around
+ * hydration time must be re-applied once if a load lands after it.
+ * Expires after `windowMs` if no load fires.
+ */
+export function reapplyAfterNextDbLoad(fn: () => void, windowMs = 15_000): void {
+  pendingReapply = fn;
+  setTimeout(() => {
+    if (pendingReapply === fn) pendingReapply = null;
+  }, windowMs);
+}
+
+function settleDbLoad() {
+  if (pendingReapply) {
+    const fn = pendingReapply;
+    pendingReapply = null;
+    fn();
+  }
 }
 
 /* ── Debounced DB sync ── */
@@ -110,7 +131,6 @@ export const useStudioFormStore = create<StudioFormStore>()(
       toolPerMedia: { image: null, video: null },
       forms: FORM_DEFAULTS,
       toolW: 420,
-      pendingEvent: null,
 
       setTool: (media, tool) => {
         set(s => ({ toolPerMedia: { ...s.toolPerMedia, [media]: tool } }));
@@ -137,9 +157,6 @@ export const useStudioFormStore = create<StudioFormStore>()(
         if (_syncUserId) scheduleDatabaseSync(_syncUserId);
       },
 
-      emitEvent: (event) => set({ pendingEvent: event }),
-      clearEvent: () => set({ pendingEvent: null }),
-
       loadFromDb: async (userId: string) => {
         try {
           const supabase = createClient();
@@ -156,7 +173,9 @@ export const useStudioFormStore = create<StudioFormStore>()(
             forms: mergeFormsWithDefaults(data.forms as Record<string, Record<string, unknown>> ?? {}),
             toolW: typeof data.tool_w === 'number' ? data.tool_w : 420,
           });
-        } catch { /* silent */ }
+        } catch { /* silent */ } finally {
+          settleDbLoad();
+        }
       },
     }),
     {

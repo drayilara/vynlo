@@ -15,9 +15,13 @@ interface StepUploadProps {
   onChange: (v: AssetPayload | null) => void;
   /** Called when background upload starts; parent stores this to await on Continue */
   onUploadStart: (promise: Promise<string>) => void;
+  /** Background upload in flight — shows a shimmer over the preview */
+  uploading?: boolean;
+  /** Public URL landed — shows a check badge on the preview */
+  uploaded?: boolean;
 }
 
-export function StepUpload({ value, onChange, onUploadStart }: StepUploadProps) {
+export function StepUpload({ value, onChange, onUploadStart, uploading, uploaded }: StepUploadProps) {
   const { isMobile } = useStudio();
   const fileRef = useRef<HTMLInputElement>(null);
   const blobUrlRef = useRef<string | null>(null);
@@ -114,7 +118,15 @@ export function StepUpload({ value, onChange, onUploadStart }: StepUploadProps) 
       >
         {value ? (
           <>
-            <img className="activation__drop-preview" src={value.src} alt={value.name || 'Product'} />
+            <span className="activation__drop-preview-wrap">
+              <img className="activation__drop-preview" src={value.src} alt={value.name || 'Product'} />
+              {uploading && <span className="activation__upload-shimmer" />}
+              {uploaded && !uploading && (
+                <span className="activation__upload-check">
+                  <Icon name="check" />
+                </span>
+              )}
+            </span>
             <button type="button" className="activation__drop-clear" onClick={handleClear}>
               <Icon name="close" />
             </button>

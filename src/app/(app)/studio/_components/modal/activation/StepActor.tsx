@@ -52,10 +52,16 @@ export function StepActor({ actors, value, onChange, onSeeAll }: StepActorProps)
               <div
                 key={actor.id}
                 className={`activation__actor-card${selected ? ' activation__actor-card--selected' : ''}`}
+                style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
                 onClick={() => onChange({ id: actor.id, image_url: actor.image_url, name: actor.name })}
               >
                 <div className="activation__actor-avatar">
                   <img src={imgSrc} alt={actor.name} loading="lazy" />
+                  {selected && (
+                    <span className="activation__card-check">
+                      <Icon name="check" />
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="activation__actor-expand"

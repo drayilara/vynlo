@@ -12,10 +12,18 @@ interface ModalProps {
   width?: number;
   /** When true, overlay click and Escape won't close the modal, and the default X button is hidden. */
   preventDismiss?: boolean;
+  /** Called when Escape is pressed while preventDismiss is active (dismissal itself stays blocked). */
+  onEscapeKeyDown?: () => void;
+  /**
+   * Key handler on the dialog content. Note: React portal events bubble through
+   * the React tree, so keydowns from NESTED portals (lightboxes, pickers rendered
+   * by children) also arrive here — guard with a DOM containment check if needed.
+   */
+  onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
 }
 
 /** Base modal shell — Radix Dialog with Vynlo design system styling. */
-export function Modal({ open, onOpenChange, children, width = 420, preventDismiss }: ModalProps) {
+export function Modal({ open, onOpenChange, children, width = 420, preventDismiss, onEscapeKeyDown, onKeyDown }: ModalProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -23,6 +31,7 @@ export function Modal({ open, onOpenChange, children, width = 420, preventDismis
         <Dialog.Content
           className="vc-modal__content"
           onClick={e => e.stopPropagation()}
+          onKeyDown={onKeyDown}
           style={{ maxWidth: width }}
           onInteractOutside={(e) => {
             if (preventDismiss) { e.preventDefault(); return; }
@@ -31,7 +40,10 @@ export function Modal({ open, onOpenChange, children, width = 420, preventDismis
             if (target?.closest?.('.crisp-client')) e.preventDefault();
           }}
           {...(preventDismiss && {
-            onEscapeKeyDown: (e: KeyboardEvent) => e.preventDefault(),
+            onEscapeKeyDown: (e: KeyboardEvent) => {
+              e.preventDefault();
+              onEscapeKeyDown?.();
+            },
           })}
         >
           {!preventDismiss && (

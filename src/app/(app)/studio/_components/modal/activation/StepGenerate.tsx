@@ -43,21 +43,23 @@ export function StepGenerate({ images, value, onChange, generating, pendingCount
 
   return (
     <div>
-      {pendingCount > 0 ? (
-        <>
-          <div className="activation__title">Creating your ad images...</div>
-          <div className="activation__subtitle">
-            This usually takes a minute. Hang tight.
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="activation__title">Pick your favorite and create a video</div>
-          <div className="activation__subtitle">
-            We generated {images.length} version{images.length !== 1 ? 's' : ''}. Choose the one that feels right.
-          </div>
-        </>
-      )}
+      <div key={pendingCount > 0 ? 'gen' : 'pick'} className="activation__title-swap">
+        {pendingCount > 0 ? (
+          <>
+            <div className="activation__title">Creating your ad images...</div>
+            <div className="activation__subtitle">
+              This usually takes a minute. Hang tight.
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="activation__title">Pick your favorite and create a video</div>
+            <div className="activation__subtitle">
+              We generated {images.length} version{images.length !== 1 ? 's' : ''}. Choose the one that feels right.
+            </div>
+          </>
+        )}
+      </div>
 
       <input
         type="text"
@@ -79,6 +81,11 @@ export function StepGenerate({ images, value, onChange, generating, pendingCount
             >
               <div className="activation__actor-avatar">
                 <img src={img.cover} alt={`Version ${i + 1}`} />
+                {selected && (
+                  <span className="activation__card-check">
+                    <Icon name="check" />
+                  </span>
+                )}
                 <button
                   type="button"
                   className="activation__actor-expand"
@@ -102,13 +109,11 @@ export function StepGenerate({ images, value, onChange, generating, pendingCount
           );
         })}
 
-        {/* Loading cards for pending jobs */}
+        {/* Skeleton cards for pending jobs */}
         {Array.from({ length: pendingCount }, (_, i) => (
-          <div key={`pending-${i}`} className="activation__actor-card">
+          <div key={`pending-${i}`} className="activation__actor-card activation__actor-card--pending">
             <div className="activation__actor-avatar">
-              <div className="activation__image-placeholder">
-                <span className="vc-spinner" />
-              </div>
+              <div className="activation__skeleton" />
             </div>
             <div className="activation__actor-name">Generating...</div>
           </div>
@@ -117,7 +122,7 @@ export function StepGenerate({ images, value, onChange, generating, pendingCount
         {/* Empty placeholders when nothing has started yet */}
         {images.length === 0 && pendingCount === 0 && (
           [1, 2, 3].map(n => (
-            <div key={n} className="activation__actor-card">
+            <div key={n} className="activation__actor-card activation__actor-card--pending">
               <div className="activation__actor-avatar">
                 <div className="activation__image-placeholder">
                   <Icon name="image" />

@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth/AuthProvider'
 import { useBillingState } from '@/lib/billing/use-billing-state'
 import { PLANS, TRIAL_PRICE } from '@/lib/billing/plans'
 import { trackMeta, identifyUser } from '@/lib/meta-pixel'
+import { readHandoff, ensureVideoScript } from '@/lib/activation/handoff'
 
 type Phase = 'polling' | 'success' | 'timeout'
 
@@ -19,6 +20,7 @@ export default function CheckoutSuccessPage() {
   const { user } = useAuth()
   const router = useRouter()
   const [phase, setPhase] = useState<Phase>('polling')
+  const [hasHandoff, setHasHandoff] = useState(false)
   const startRef = useRef(Date.now())
   const firedRef = useRef(false)
 
@@ -26,6 +28,15 @@ export default function CheckoutSuccessPage() {
     workspaceId,
     phase === 'polling' ? { refreshInterval: POLL_INTERVAL } : undefined,
   )
+
+  // Activation handoff — pre-warm the video-script generation during the
+  // payment-polling wait so the studio setup is near-instant on arrival.
+  useEffect(() => {
+    const record = readHandoff()
+    if (!record) return
+    setHasHandoff(true)
+    void ensureVideoScript(record).catch(() => {})
+  }, [])
 
   // Check for resolution or timeout.
   // Every user now has a free trial row, so `trial_active` alone no longer proves
@@ -88,11 +99,12 @@ export default function CheckoutSuccessPage() {
     }
   }, [phase, state, user, workspaceId])
 
-  // Redirect to home after success
+  // Redirect to the studio after success — when an activation handoff is
+  // pending, the studio finishes setting up the user's ad on arrival.
   useEffect(() => {
     if (phase !== 'success') return
     const t = setTimeout(() => {
-      router.replace(`/workspace/${workspaceId}/home`)
+      router.replace(`/workspace/${workspaceId}/studio`)
     }, SUCCESS_REDIRECT_MS)
     return () => clearTimeout(t)
   }, [phase, router, workspaceId])
@@ -114,7 +126,7 @@ export default function CheckoutSuccessPage() {
           <>
             <span className="material-symbols-outlined" style={{ fontSize: 40, color: 'var(--accent)' }}>check_circle</span>
             <p className="activation-pending__success">You're all set!</p>
-            <p className="activation-pending__text">Redirecting you now...</p>
+            <p className="activation-pending__text">{hasHandoff ? 'Taking you to your ad...' : 'Redirecting you now...'}</p>
           </>
         ) : (
           <>
@@ -124,7 +136,7 @@ export default function CheckoutSuccessPage() {
               Your payment was received — please contact support if your credits don't appear within a few minutes.
             </p>
             <a
-              href={`/workspace/${workspaceId}/home`}
+              href={`/workspace/${workspaceId}/${hasHandoff ? 'studio' : 'home'}`}
               style={{
                 marginTop: 8,
                 padding: '10px 20px',
@@ -136,7 +148,7 @@ export default function CheckoutSuccessPage() {
                 textDecoration: 'none',
               }}
             >
-              Go to home
+              {hasHandoff ? 'Go to studio' : 'Go to home'}
             </a>
           </>
         )}

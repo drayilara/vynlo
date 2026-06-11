@@ -25,7 +25,7 @@ import { getModelCaps, VIDEO_MODEL_NAMES } from './_lib/video-utils';
 import { resolveImageModel } from './_lib/model-config';
 import { useToast } from '@/lib/toast';
 import { refreshWalletCache } from './_lib/use-wallet';
-import { useStudioFormStore } from '@/lib/stores/studio-form-store';
+import { useStudioFormStore, reapplyAfterNextDbLoad } from '@/lib/stores/studio-form-store';
 import { ToolPanel } from './_components/tool/ToolPanel';
 import { Output } from './_components/output/Output';
 import { useBillingModal } from '@/lib/billing/use-billing-modal';
@@ -34,9 +34,22 @@ import { BuyCreditsModal } from './_components/billing/BuyCreditsModal';
 import { PlanSelectionModal } from './_components/billing/PlanSelectionModal';
 import { FreeCreditsExhaustedModal } from './_components/billing/FreeCreditsExhaustedModal';
 import { useActors } from './_lib/use-actors';
+import { StudioSetupModal, type SetupPhase } from './_components/modal/StudioSetupModal';
+import {
+  readHandoff,
+  clearHandoff,
+  ensureVideoScript,
+  completeHandoff,
+  isHandoffEligible,
+  type HandoffRecord,
+} from '@/lib/activation/handoff';
+
+// Guards the activation-handoff setup against Strict-mode double effects and
+// remounts — keyed on the record so a future handoff can run again.
+let activeHandoffKey: string | null = null;
 
 export default function StudioPage() {
-  const { collapsed, media, isMobile, mobilePanel, setMobilePanel } = useStudio();
+  const { collapsed, media, isMobile, mobilePanel, setMobilePanel, setMedia } = useStudio();
   const { showToast } = useToast();
   const { submitJob } = useSubmitJob();
   const { history, hasMore, loading: historyLoading, loadMore, refresh: refreshHistory, removeItem: removeHistoryItem } = useJobHistory();
@@ -67,19 +80,56 @@ export default function StudioPage() {
     billing.billingState.trial.kind === 'paid' &&
     !billing.billingState.trial.first_video_generated;
   const { uploadActor, isAdmin } = useActors();
-  const pendingEvent = useStudioFormStore(s => s.pendingEvent);
-  const [showWelcome, setShowWelcome] = useState(false);
+  const [setupPhase, setSetupPhase] = useState<SetupPhase | null>(null);
+  const [ctaPulse, setCtaPulse] = useState(false);
   const [systemActorAsset, setSystemActorAsset] = useState<Asset | null>(null);
   const [systemActorForm, setSystemActorForm] = useState({ name: '', gender: 'female', age_range: '25-35', vertical: 'beauty' });
   const [systemActorSaving, setSystemActorSaving] = useState(false);
 
-  // Activation handoff — show welcome modal when arriving from activation flow
-  useEffect(() => {
-    if (pendingEvent === 'activation-handoff') {
-      setShowWelcome(true);
-      useStudioFormStore.getState().clearEvent();
+  // Activation handoff — finish setting up the user's video behind an
+  // undismissable modal: generate the video script, prefill the form,
+  // then hand the user a single Generate click.
+  const runHandoffSetup = useCallback(async (record: HandoffRecord) => {
+    setSetupPhase('script');
+    setMedia('video');
+    try {
+      const script = await ensureVideoScript(record);
+      setSetupPhase('placing');
+      completeHandoff(script, record);
+      // The DB form-hydration replaces `forms` when it lands — if a load
+      // settles after this patch, apply it once more.
+      reapplyAfterNextDbLoad(() => completeHandoff(script, record));
+      await new Promise(r => setTimeout(r, 600));
+      clearHandoff();
+      setSetupPhase('ready');
+      setTimeout(() => {
+        setSetupPhase(null);
+        // Hand the eye to the real Generate button as the modal closes
+        setCtaPulse(true);
+        setTimeout(() => setCtaPulse(false), 3500);
+      }, 1800);
+    } catch {
+      setSetupPhase('error');
     }
-  }, [pendingEvent]);
+  }, [setMedia]);
+
+  // If the user navigates away while the setup errored, release the guard so
+  // a return visit re-fires the modal (retry stays available).
+  const setupPhaseRef = useRef(setupPhase);
+  setupPhaseRef.current = setupPhase;
+  useEffect(() => () => {
+    if (setupPhaseRef.current === 'error') activeHandoffKey = null;
+  }, []);
+
+  useEffect(() => {
+    const record = readHandoff();
+    if (!record) return;
+    const key = `${record.origin}:${record.createdAt}`;
+    if (activeHandoffKey === key) return;
+    if (!isHandoffEligible(record, billing.billingState ?? null)) return;
+    activeHandoffKey = key;
+    void runHandoffSetup(record);
+  }, [billing.billingState, runHandoffSetup]);
 
   const handleSaveAsActor = useCallback(async (asset: Asset) => {
     try {
@@ -424,6 +474,7 @@ export default function StudioPage() {
       isFirstVideo={isFirstVideo}
       freeTrialActive={billing.trialKind === 'free'}
       onLockedModelClick={billing.checkModelAllowed}
+      ctaPulse={ctaPulse}
     />
   );
 
@@ -586,25 +637,20 @@ export default function StudioPage() {
         </div>
       </Modal>
 
-      {/* ── Activation handoff welcome modal ── */}
-      <Modal open={showWelcome} onOpenChange={setShowWelcome} width={420}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 16, padding: '24px 0 8px' }}>
-          <ModalTitle className="vc-modal__title">Welcome to Studio</ModalTitle>
-          <p style={{ color: 'var(--fg-2)', fontSize: 14, lineHeight: 1.5, margin: 0 }}>
-            We&apos;ve set up everything for you.
-            <br />
-            Hit <strong style={{ color: 'var(--fg)' }}>Generate</strong> to create your video.
-          </p>
-          <button
-            type="button"
-            className="activation__btn-next"
-            style={{ width: '100%', marginTop: 8 }}
-            onClick={() => setShowWelcome(false)}
-          >
-            Got it
-          </button>
-        </div>
-      </Modal>
+      {/* ── Activation handoff setup modal ── */}
+      <StudioSetupModal
+        open={setupPhase !== null}
+        phase={setupPhase ?? 'script'}
+        onRetry={() => {
+          const record = readHandoff();
+          if (record) void runHandoffSetup(record);
+          else setSetupPhase(null);
+        }}
+        onSkip={() => {
+          clearHandoff();
+          setSetupPhase(null);
+        }}
+      />
     </>
   );
 }

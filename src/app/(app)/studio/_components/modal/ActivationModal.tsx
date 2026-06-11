@@ -10,31 +10,29 @@ import { StepActor } from './activation/StepActor';
 import { StepScript, INITIAL_SCRIPT } from './activation/StepScript';
 import { StepGenerate } from './activation/StepGenerate';
 import { ActorPickerModal } from './ActorPickerModal';
-import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
 import { useActors } from '@/app/(app)/studio/_lib/use-actors';
 import { useSubmitJob, useActiveJobs, JobSubmitError } from '@/app/(app)/studio/_lib/use-jobs';
 import { useBillingModal } from '@/lib/billing/use-billing-modal';
 import { UnlockVideoModal } from '../billing/UnlockVideoModal';
 import { FreeCreditsExhaustedModal } from '../billing/FreeCreditsExhaustedModal';
-import { useStudioFormStore } from '@/lib/stores/studio-form-store';
+import { writeHandoff } from '@/lib/activation/handoff';
 import type { AssetPayload } from '@/app/(app)/studio/_lib/types';
 import type { Vendor, ResultType } from '@/lib/job-engine/types';
 
 type Step = 1 | 2 | 3 | 4 | 5;
+
+const COMPOSE_PHRASES = [
+  'Studying your product...',
+  'Matching it to your creator...',
+  'Drafting the hook...',
+  'Polishing the wording...',
+];
 
 interface ActivationModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onComplete: (selectedImage?: string) => void;
 }
-
-const LOADING_PHRASES = [
-  'Writing your video script...',
-  'Analysing your image...',
-  'Crafting the perfect hook...',
-  'Locking down keyframes...',
-  'Preparing studio...',
-];
 
 function getInitialState() {
   return {
@@ -50,7 +48,6 @@ function getInitialState() {
     generatingImages: false,
     pendingJobIds: [] as string[],
     productName: '',
-    generatingVideo: false,
   };
 }
 
@@ -60,23 +57,29 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [exhaustedOpen, setExhaustedOpen] = useState(false);
   const { trialKind, workspaceId } = useBillingModal();
-  const { setMedia } = useStudio();
   const { systemActors, userActors, favoriteIds, toggleFavorite, uploadActor, deleteActor, renameActor } = useActors();
   const uploadPromiseRef = useRef<Promise<string> | null>(null);
   const scriptAbortRef = useRef<AbortController | null>(null);
-  const videoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
   const prevPendingRef = useRef(0);
 
-  const [loadingPhraseIdx, setLoadingPhraseIdx] = useState(0);
+  // Step-transition direction (guarded render-time ref: dir only changes when
+  // the step does, so re-renders never flip data-dir and restart the animation)
+  const prevStepRef = useRef<Step>(1);
+  const dirRef = useRef<'fwd' | 'back'>('fwd');
+  if (prevStepRef.current !== state.step) {
+    dirRef.current = state.step > prevStepRef.current ? 'fwd' : 'back';
+    prevStepRef.current = state.step;
+  }
+
+  const [scriptVersion, setScriptVersion] = useState(0);
+  const [phraseIdx, setPhraseIdx] = useState(0);
   useEffect(() => {
-    if (!state.generatingVideo) { setLoadingPhraseIdx(0); return; }
-    const interval = setInterval(() => {
-      setLoadingPhraseIdx(i => (i + 1) % LOADING_PHRASES.length);
-    }, 4000);
-    return () => clearInterval(interval);
-  }, [state.generatingVideo]);
+    if (!state.scriptLoading) { setPhraseIdx(0); return; }
+    const t = setInterval(() => setPhraseIdx(i => (i + 1) % COMPOSE_PHRASES.length), 2500);
+    return () => clearInterval(t);
+  }, [state.scriptLoading]);
 
   const { submitJob } = useSubmitJob();
   const { activeJobs, track } = useActiveJobs();
@@ -141,7 +144,8 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
     setState(getInitialState());
     uploadPromiseRef.current = null;
     scriptAbortRef.current?.abort();
-    if (videoTimerRef.current) clearTimeout(videoTimerRef.current);
+    prevStepRef.current = 1;
+    dirRef.current = 'fwd';
     setShowCloseConfirm(false);
     onOpenChange(false);
   }, [onOpenChange]);
@@ -153,6 +157,15 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
       onOpenChange(o);
     }
   }, [onOpenChange, closeAndReset]);
+
+  /** X button / Escape: close instantly when there's nothing to lose, else toggle the confirm. */
+  const requestClose = useCallback(() => {
+    if (stateRef.current.step === 1 && !stateRef.current.productImage) {
+      closeAndReset();
+      return;
+    }
+    setShowCloseConfirm(s => !s);
+  }, [closeAndReset]);
 
   const handleProductChange = useCallback((v: AssetPayload | null) => {
     patch('productImage', v);
@@ -231,6 +244,7 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
         scriptLoading: false,
         ...(stayOnStep ? {} : { step: 3 as Step }),
       }));
+      setScriptVersion(v => v + 1);
       toast.success('Script ready');
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -353,66 +367,23 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
     }
   };
 
-  /** Fetch the video script and prefill the studio form. No navigation. */
-  const prepareStudioHandoff = useCallback(async (): Promise<boolean> => {
+  const handleCreateVideoInStudio = useCallback(() => {
     const { selectedImage, productName } = stateRef.current;
-    if (!selectedImage) return false;
-
-    const res = await fetch('/api/activation/video-script', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        selectedImageUrl: selectedImage.result,
-        productName: productName || undefined,
-        videoModel: 'Seedance 2.0',
-      }),
-    });
-    if (!res.ok) return false;
-    const script = await res.json();
-
-    const { patchForm, setTool } = useStudioFormStore.getState();
-    patchForm('videoCreate', {
-      prompt: JSON.stringify(script, null, 2),
-      images: [{ url: selectedImage.result, name: 'activation-frame.png', slot: 0 }],
-      imageMode: 'frames',
-      model: 'seedance2',
-      aspectRatio: '9:16',
-      duration: 15,
-      generateAudio: true,
-      draftMode: true,
-    });
-    setTool('video', 'create');
-    return true;
-  }, []);
-
-  const handleCreateVideoInStudio = useCallback(async () => {
-    const { selectedImage } = stateRef.current;
     if (!selectedImage) return;
 
     // The designed limit-moment: video isn't included in the free trial.
-    // Prefill the studio in the background so it's ready after the upgrade.
+    // The handoff record survives the checkout redirect — the studio finishes
+    // setup (script + frame) when the user lands back after paying.
     if (trialKind === 'free') {
-      void prepareStudioHandoff().catch(() => {});
+      writeHandoff({ origin: 'payment', imageUrl: selectedImage.result, productName: productName || undefined });
       setUnlockOpen(true);
       return;
     }
 
-    setState(s => ({ ...s, generatingVideo: true }));
-    try {
-      const ok = await prepareStudioHandoff();
-      if (!ok) throw new Error('Video script generation failed');
-
-      setMedia('video');
-      useStudioFormStore.getState().emitEvent('activation-handoff');
-
-      handleOpenChange(false);
-      onComplete(selectedImage.result);
-      toast.success('Studio ready — hit Generate');
-    } catch {
-      toast.error('Failed to generate video script — try again');
-      setState(s => ({ ...s, generatingVideo: false }));
-    }
-  }, [handleOpenChange, onComplete, setMedia, trialKind, prepareStudioHandoff]);
+    writeHandoff({ origin: 'direct', imageUrl: selectedImage.result, productName: productName || undefined });
+    handleOpenChange(false);
+    onComplete(selectedImage.result);
+  }, [handleOpenChange, onComplete, trialKind]);
 
   const handleRegenerateScript = useCallback(() => {
     const { productPublicUrl, selectedActor } = stateRef.current;
@@ -425,12 +396,38 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
     submitImageJobs();
   }, [submitImageJobs]);
 
+  /* ── Keyboard: Enter advances (Cmd/Ctrl+Enter from the script textarea) ── */
+  const handleContentKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Enter' || showCloseConfirm) return;
+    // React portal events bubble through the REACT tree — keydowns from the
+    // nested lightbox/actor-picker reach here. Their DOM lives outside this
+    // dialog's content, so a containment check filters them out.
+    if (!(e.currentTarget as Node).contains(e.target as Node)) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('button, a')) return;
+    const inField = target.closest('textarea, input');
+    if (inField && !((e.metaKey || e.ctrlKey) && target.closest('textarea'))) return;
+
+    if (state.step === 4) {
+      if (state.selectedImage && !state.generatingImages) {
+        e.preventDefault();
+        handleCreateVideoInStudio();
+      }
+      return;
+    }
+    if (state.step === 2 && state.scriptLoading) return;
+    if (state.step === 1 && state.uploading && !state.productPublicUrl) return;
+    e.preventDefault();
+    goNext();
+  };
+
   /* ── Progress dots (4 dots — step 5 is beyond the dots) ── */
   const renderDots = () => (
-    <div className="activation__dots">
+    <div className="activation__dots" role="img" aria-label={`Step ${Math.min(state.step, 4)} of 4`}>
       {[1, 2, 3, 4].map(n => (
         <div
           key={n}
+          aria-current={state.step === n ? 'step' : undefined}
           className={`activation__dot${state.step === n ? ' activation__dot--active' : ''}${state.step > n ? ' activation__dot--done' : ''}`}
         />
       ))}
@@ -442,27 +439,23 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
     if (state.step === 4) {
       return (
         <div className="activation__footer activation__footer--stacked">
-          {state.generatedImages.length > 0 && !state.generatingVideo ? (
+          {state.generatedImages.length > 0 ? (
             <button type="button" className="activation__script-btn" onClick={handleRegenerateImages}>
               <Icon name="refresh" />
               <span>Regenerate</span>
             </button>
           ) : null}
           <div className="activation__footer-row">
-            <button type="button" className="activation__btn-back" onClick={goBack} disabled={state.generatingVideo}>
+            <button type="button" className="activation__btn-back" onClick={goBack}>
               Back
             </button>
             <button
               type="button"
               className="activation__btn-next"
-              disabled={!state.selectedImage || state.generatingImages || state.generatingVideo}
+              disabled={!state.selectedImage || state.generatingImages}
               onClick={handleCreateVideoInStudio}
             >
-              {state.generatingVideo ? (
-                <><span className="vc-spinner" /> {LOADING_PHRASES[loadingPhraseIdx]}</>
-              ) : (
-                <>Create video in studio <Icon name="arrow_forward" /></>
-              )}
+              Create my video <Icon name="arrow_forward" />
             </button>
           </div>
         </div>
@@ -495,27 +488,53 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
 
   return (
     <>
-    <Modal open={open} onOpenChange={handleOpenChange} width={900} preventDismiss>
+    <Modal
+      open={open}
+      onOpenChange={handleOpenChange}
+      width={900}
+      preventDismiss
+      onEscapeKeyDown={requestClose}
+      onKeyDown={handleContentKeyDown}
+    >
       <VisuallyHidden.Root asChild>
         <ModalTitle>Create your first ad</ModalTitle>
       </VisuallyHidden.Root>
 
-      {/* Custom close button — triggers confirmation instead of closing directly */}
+      {/* Custom close button — confirms first when there's progress to lose */}
       <button
         className="vc-modal__close"
         aria-label="Close"
         type="button"
-        onClick={() => setShowCloseConfirm(true)}
+        onClick={requestClose}
       >
         <Icon name="close" />
       </button>
 
       {showCloseConfirm && (
-        <div className="activation__close-confirm">
-          <p>If you close this dialog, your progress in the flow won&apos;t be saved.</p>
-          <div className="activation__close-confirm-actions">
-            <button type="button" className="btn-secondary" onClick={closeAndReset}>Close</button>
-            <button type="button" className="btn-primary-sm" onClick={() => setShowCloseConfirm(false)}>Stay</button>
+        <div className="activation__confirm-scrim" onClick={() => setShowCloseConfirm(false)}>
+          <div
+            className="activation__confirm-card"
+            role="alertdialog"
+            aria-label="Leave without your ad?"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="activation__confirm-title">Leave without your ad?</div>
+            <p className="activation__confirm-body">
+              {state.pendingJobIds.length > 0
+                ? 'Your ad images are still generating — leave now and this setup is discarded.'
+                : `You're ${5 - state.step} step${5 - state.step === 1 ? '' : 's'} from your first ad — your progress will be discarded.`}
+            </p>
+            <button
+              type="button"
+              className="activation__btn-next activation__confirm-keep"
+              autoFocus
+              onClick={() => setShowCloseConfirm(false)}
+            >
+              Keep creating
+            </button>
+            <button type="button" className="activation__confirm-discard" onClick={closeAndReset}>
+              Discard and close
+            </button>
           </div>
         </div>
       )}
@@ -531,51 +550,72 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
       </div>
 
       <div className="activation__body">
-        {state.step === 1 ? (
-          <StepUpload
-            value={state.productImage}
-            onChange={handleProductChange}
-            onUploadStart={handleUploadStart}
-          />
-        ) : state.step === 2 ? (
-          state.scriptLoading ? (
-            <div>
-              <div className="activation__title">Writing your script...</div>
-              <div className="activation__subtitle">
-                Analyzing your product and actor to craft the perfect direction.
-              </div>
-              <div className="activation__generating">
-                <span className="vc-spinner" />
-                <span>Generating script...</span>
-              </div>
-            </div>
-          ) : (
-            <StepActor
-              actors={systemActors.filter(a => a.featured)}
-              value={state.selectedActor}
-              onChange={handleActorChange}
-              onSeeAll={handleOpenFullPicker}
+        <div
+          key={`${state.step}:${state.step === 2 && state.scriptLoading ? 'writing' : 'main'}`}
+          className="activation__step"
+          data-dir={state.step === 2 && state.scriptLoading ? 'fwd' : dirRef.current}
+        >
+          {state.step === 1 ? (
+            <StepUpload
+              value={state.productImage}
+              onChange={handleProductChange}
+              onUploadStart={handleUploadStart}
+              uploading={state.uploading}
+              uploaded={!!state.productPublicUrl}
             />
-          )
-        ) : state.step === 3 ? (
-          <StepScript
-            value={state.script}
-            onChange={handleScriptChange}
-            loading={state.scriptLoading}
-            onRegenerate={handleRegenerateScript}
-          />
-        ) : (
-          <StepGenerate
-            images={state.generatedImages}
-            value={state.selectedImage}
-            onChange={handleImageChange}
-            generating={state.generatingImages}
-            pendingCount={state.pendingJobIds.length}
-            onRegenerate={handleRegenerateImages}
-            productName={state.productName}
-            onProductNameChange={handleProductNameChange}
-          />
-        )}
+          ) : state.step === 2 ? (
+            state.scriptLoading ? (
+              <div>
+                <div className="activation__title">Writing your script...</div>
+                <div className="activation__subtitle">
+                  Analyzing your product and actor to craft the perfect direction.
+                </div>
+                <div className="activation__compose">
+                  {state.productImage && (
+                    <span className="activation__compose-thumb">
+                      <img src={state.productImage.src} alt="Your product" />
+                    </span>
+                  )}
+                  <span className="activation__compose-x">×</span>
+                  {state.selectedActor && (
+                    <span className="activation__compose-thumb">
+                      <img src={state.selectedActor.image_url} alt={state.selectedActor.name || 'Your creator'} />
+                    </span>
+                  )}
+                </div>
+                <div key={phraseIdx} className="activation__compose-phrase">
+                  {COMPOSE_PHRASES[phraseIdx]}
+                </div>
+              </div>
+            ) : (
+              <StepActor
+                actors={systemActors.filter(a => a.featured)}
+                value={state.selectedActor}
+                onChange={handleActorChange}
+                onSeeAll={handleOpenFullPicker}
+              />
+            )
+          ) : state.step === 3 ? (
+            <StepScript
+              value={state.script}
+              onChange={handleScriptChange}
+              loading={state.scriptLoading}
+              onRegenerate={handleRegenerateScript}
+              scriptVersion={scriptVersion}
+            />
+          ) : (
+            <StepGenerate
+              images={state.generatedImages}
+              value={state.selectedImage}
+              onChange={handleImageChange}
+              generating={state.generatingImages}
+              pendingCount={state.pendingJobIds.length}
+              onRegenerate={handleRegenerateImages}
+              productName={state.productName}
+              onProductNameChange={handleProductNameChange}
+            />
+          )}
+        </div>
       </div>
 
       {renderFooter()}
@@ -599,13 +639,15 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
       onOpenChange={setUnlockOpen}
       workspaceId={workspaceId}
       onSkip={() => {
-        // Continue to the studio without paying — the video form was already
-        // prefilled in the background; locked models carry the upgrade story.
-        setMedia('video');
-        useStudioFormStore.getState().emitEvent('activation-handoff');
+        // Continue to the studio without paying — the setup still runs there;
+        // locked models carry the upgrade story.
+        const { selectedImage, productName } = stateRef.current;
+        if (selectedImage) {
+          writeHandoff({ origin: 'skip', imageUrl: selectedImage.result, productName: productName || undefined });
+        }
         setUnlockOpen(false);
         handleOpenChange(false);
-        onComplete(stateRef.current.selectedImage?.result);
+        onComplete(selectedImage?.result);
       }}
     />
     <FreeCreditsExhaustedModal
