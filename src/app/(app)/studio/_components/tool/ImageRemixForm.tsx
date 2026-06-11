@@ -17,6 +17,7 @@ import { RichPicker } from '../ui/RichPicker';
 import type { RichPickerOption } from '@/app/(app)/studio/_lib/types';
 import { ControlRenderer } from '../ui/ControlRenderer';
 import { UploadZone } from '../ui/UploadZone';
+import { useUrlImport } from '@/app/(app)/studio/_lib/use-url-import';
 import { PromptModal } from '../ui/PromptModal';
 import { Icon } from '../ui/Icon';
 import { getCreditRate, formatCreditLabel } from '@/app/(app)/studio/_lib/credit-config';
@@ -98,6 +99,11 @@ export function ImageRemixForm({ state, set, freeTrialActive, onLockedModelClick
   const removeSource = (index: number) => {
     set({ sources: sources.filter((_, i) => i !== index) });
   };
+
+  const urlImport = useUrlImport({
+    maxSizeBytes: maxSizeMb * 1024 * 1024,
+    onResult: r => addSource(r.url),
+  });
   const acceptStr = acceptTypes.map(t => t.split('/')[1]?.toUpperCase()).join(', ');
 
   return (
@@ -143,6 +149,8 @@ export function ImageRemixForm({ state, set, freeTrialActive, onLockedModelClick
             slotId="remix.source"
             onAsset={(a) => addSource(a.src)}
             onBrowseActors={() => setActorPickerOpen(true)}
+            onUrl={urlImport.importUrl}
+            urlResolving={urlImport.resolving}
           />
         )}
       </div>

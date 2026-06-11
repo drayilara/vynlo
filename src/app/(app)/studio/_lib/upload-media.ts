@@ -107,6 +107,73 @@ export async function uploadActorImage(file: File, workspaceId: string): Promise
   return storagePath;
 }
 
+export interface PageImageCandidate {
+  url: string;
+  alt?: string;
+  width?: number;
+  height?: number;
+}
+
+export type ResolveResult =
+  | { kind: 'image'; url: string; filename: string; sizeBytes: number; mimeType: string }
+  | { kind: 'page'; title?: string; images: PageImageCandidate[] };
+
+/**
+ * Resolves a pasted link server-side: direct image URLs are fetched, validated and
+ * stored (returns the public Supabase URL); HTML pages return candidate product images.
+ */
+export async function resolveUrl(
+  url: string,
+  opts?: { maxBytes?: number; allowedMime?: string[] },
+): Promise<ResolveResult> {
+  const wsId = await getWorkspaceId().catch(() => null);
+  const res = await fetch('/api/resolve-url', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url,
+      type: 'image',
+      max_bytes: opts?.maxBytes,
+      allowed_mime: opts?.allowedMime,
+      workspace_id: wsId,
+    }),
+    signal: AbortSignal.timeout(UPLOAD_TIMEOUT),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Failed to fetch that link (HTTP ${res.status})`);
+  }
+
+  if (data.kind === 'page') {
+    return { kind: 'page', title: data.title, images: data.images || [] };
+  }
+  return {
+    kind: 'image',
+    url: data.url,
+    filename: data.filename,
+    sizeBytes: data.size_bytes ?? 0,
+    mimeType: data.mime_type || 'image/jpeg',
+  };
+}
+
+/**
+ * Imports an image from a pasted link, auto-taking the first candidate when the
+ * link is a product page. Used by studio slots; activation shows a picker instead.
+ */
+export async function importImageFromUrl(
+  url: string,
+  opts?: { maxBytes?: number; allowedMime?: string[] },
+): Promise<{ url: string; filename: string; sizeBytes: number }> {
+  const result = await resolveUrl(url, opts);
+  if (result.kind === 'image') return result;
+  const first = result.images[0];
+  if (!first) throw new Error('No image found at that link');
+  const second = await resolveUrl(first.url, opts);
+  if (second.kind !== 'image') throw new Error('No image found at that link');
+  return second;
+}
+
 /**
  * Resolves a media URL to a public Supabase URL.
  * - Public URLs (piped assets): re-uploaded server-side via source_url (visible=false), tiny request body.

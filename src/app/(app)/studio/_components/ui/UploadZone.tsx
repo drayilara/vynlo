@@ -26,13 +26,40 @@ interface UploadZoneProps {
   maxSizeBytes?: number;
   /** Called when a local file is rejected for exceeding maxSizeBytes. Parent shows the message. */
   onReject?: (file: { sizeBytes: number; name: string }) => void;
+  /** Enables the paste-a-link affordance; parent resolves/ingests the URL. */
+  onUrl?: (url: string) => void;
+  /** Parent-driven loading state while a pasted link is being fetched. */
+  urlResolving?: boolean;
 }
 
-export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, contain, onBrowseActors, uploadFirst, maxSizeBytes, onReject }: UploadZoneProps) {
+function parseHttpUrl(text: string): string | null {
+  try {
+    const url = new URL(text.trim());
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, contain, onBrowseActors, uploadFirst, maxSizeBytes, onReject, onUrl, urlResolving }: UploadZoneProps) {
   const [dragState, setDragState] = useState<'accept' | 'reject' | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [urlOpen, setUrlOpen] = useState(false);
+  const [urlValue, setUrlValue] = useState('');
+  const [urlError, setUrlError] = useState(false);
   const dragDepthRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const submitUrl = useCallback(() => {
+    if (!onUrl || urlResolving) return;
+    const parsed = parseHttpUrl(urlValue);
+    if (!parsed) {
+      setUrlError(true);
+      return;
+    }
+    setUrlError(false);
+    onUrl(parsed);
+  }, [onUrl, urlResolving, urlValue]);
 
   const openFilePicker = useCallback(() => {
     fileInputRef.current?.click();
@@ -57,20 +84,29 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
   }, [acceptFile]);
 
   useEffect(() => {
-    if (image || !onAsset) return;
+    if (image || (!onAsset && !onUrl)) return;
     const handler = (e: ClipboardEvent) => {
       if (e.defaultPrevented) return;
+      // Clipboard images take priority over URL text
       const item = Array.from(e.clipboardData?.items || [])
         .find(i => i.type.startsWith('image/'));
-      if (!item) return;
+      if (item && onAsset) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (file) acceptFile(file, 'Pasted image');
+        return;
+      }
+      if (!onUrl) return;
+      // Don't hijack pastes aimed at text fields
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable="true"]')) return;
+      const url = parseHttpUrl(e.clipboardData?.getData('text/plain') || '');
+      if (!url) return;
       e.preventDefault();
-      const file = item.getAsFile();
-      if (!file) return;
-      acceptFile(file, 'Pasted image');
+      onUrl(url);
     };
     document.addEventListener('paste', handler);
     return () => document.removeEventListener('paste', handler);
-  }, [image, onAsset, acceptFile]);
+  }, [image, onAsset, onUrl, acceptFile]);
 
   const handleDragEnter = (e: React.DragEvent) => {
     e.preventDefault();
@@ -142,7 +178,7 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
   }
 
   const uploadBtn = (
-    <button className="upload" type="button" onClick={openFilePicker} {...dropProps}>
+    <button className="upload" type="button" onClick={openFilePicker} disabled={urlResolving} {...dropProps}>
       <input
         ref={fileInputRef}
         type="file"
@@ -150,13 +186,15 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
         style={{ display: 'none' }}
         onChange={handleFileChange}
       />
-      <Icon name={dragState === 'reject' ? 'block' : 'upload_file'} />
+      {urlResolving ? <span className="vc-spinner" /> : <Icon name={dragState === 'reject' ? 'block' : 'upload_file'} />}
       <span className="upload__t">
-        {dragState === 'accept'
-          ? 'Drop to use'
-          : dragState === 'reject'
-            ? 'Unsupported type'
-            : label || 'Drop an image'}
+        {urlResolving
+          ? 'Fetching link...'
+          : dragState === 'accept'
+            ? 'Drop to use'
+            : dragState === 'reject'
+              ? 'Unsupported type'
+              : label || 'Drop an image'}
       </span>
       <span className="upload__sub">
         {sub || (
@@ -166,11 +204,38 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
           </>
         )}
       </span>
+      {onUrl && !urlResolving && (
+        <span
+          className="upload__sub upload__link"
+          onClick={(e) => { e.stopPropagation(); setUrlOpen(o => !o); setUrlError(false); }}
+        >
+          or paste a link
+        </span>
+      )}
     </button>
   );
 
+  const urlRow = onUrl && urlOpen && !urlResolving ? (
+    <div className="upload__url-row">
+      <input
+        className="upload__url-input"
+        type="url"
+        value={urlValue}
+        placeholder="Paste an image or product link"
+        autoFocus
+        data-invalid={urlError || undefined}
+        onChange={(e) => { setUrlValue(e.target.value); setUrlError(false); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submitUrl(); } }}
+      />
+      <button type="button" className="upload__url-add" onClick={submitUrl}>
+        Add
+      </button>
+      {urlError && <span className="upload__url-error">Enter a valid http(s) link</span>}
+    </div>
+  ) : null;
+
   if (!onBrowseActors) {
-    return <div className="upload-wrap">{uploadBtn}</div>;
+    return <div className="upload-wrap">{uploadBtn}{urlRow}</div>;
   }
 
   const actorsBtn = (
@@ -182,9 +247,9 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
   return (
     <div className="upload-wrap upload-wrap--split">
       {uploadFirst ? (
-        <>{uploadBtn}<div className="upload__divider"><span>or</span></div>{actorsBtn}</>
+        <>{uploadBtn}{urlRow}<div className="upload__divider"><span>or</span></div>{actorsBtn}</>
       ) : (
-        <>{actorsBtn}<div className="upload__divider"><span>or</span></div>{uploadBtn}</>
+        <>{actorsBtn}<div className="upload__divider"><span>or</span></div>{uploadBtn}{urlRow}</>
       )}
     </div>
   );

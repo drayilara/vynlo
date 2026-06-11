@@ -16,6 +16,7 @@ import { MODEL_RULES } from '@/app/(app)/studio/_lib/validation';
 import { useActors } from '@/app/(app)/studio/_lib/use-actors';
 import { FieldLabel } from '../ui/FieldLabel';
 import { UploadZone } from '../ui/UploadZone';
+import { useUrlImport } from '@/app/(app)/studio/_lib/use-url-import';
 import { RichPicker } from '../ui/RichPicker';
 import dynamic from 'next/dynamic';
 
@@ -101,6 +102,10 @@ export function VideoLipSyncForm({ state, set, isFirstVideo, freeTrialActive, on
     set({ audioConfig: config });
   }, [set]);
 
+  const urlImport = useUrlImport({
+    onResult: r => { set({ actor: r.url }); setActorCoverUrl(null); },
+  });
+
   const maxChars = MODEL_RULES[state.model || 'seedance2']?.prompt?.maxLength ?? FALLBACK_MAX_CHARS;
   const charCount = state.prompt.length;
   const charHint = `${charCount.toLocaleString()} / ${maxChars.toLocaleString()}`;
@@ -123,6 +128,8 @@ export function VideoLipSyncForm({ state, set, isFirstVideo, freeTrialActive, on
           label="Upload an avatar"
           contain
           onBrowseActors={() => setActorPickerOpen(true)}
+          onUrl={urlImport.importUrl}
+          urlResolving={urlImport.resolving}
         />
       </div>
 

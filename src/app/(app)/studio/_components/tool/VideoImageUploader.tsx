@@ -9,6 +9,7 @@ import { Icon } from '../ui/Icon';
 import { ImagePreviewModal } from '../ui/ImagePreviewModal';
 import dynamic from 'next/dynamic';
 import { useActors } from '@/app/(app)/studio/_lib/use-actors';
+import { useUrlImport } from '@/app/(app)/studio/_lib/use-url-import';
 
 const ActorPickerModal = dynamic(
   () => import('../modal/ActorPickerModal').then(m => ({ default: m.ActorPickerModal })),
@@ -88,6 +89,10 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
   const frame2 = images.find(i => i.slot === 1);
   const atCap = filled.length >= caps.maxImages;
 
+  const urlFrame1 = useUrlImport({ maxSizeBytes, onResult: r => setSlot(0, r.url, r.filename, undefined, r.sizeBytes) });
+  const urlFrame2 = useUrlImport({ maxSizeBytes, onResult: r => setSlot(1, r.url, r.filename, undefined, r.sizeBytes) });
+  const urlRef = useUrlImport({ maxSizeBytes, onResult: r => addRef(r.url, r.filename, undefined, r.sizeBytes) });
+
   return (
     <div className="vid-uploader">
       {showModeToggle && (
@@ -116,6 +121,8 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
               onReject={rejectOversize}
               onClear={() => clearSlot(0)}
               onAsset={(a) => setSlot(0, a.src, a.name || a.id, a.coverSrc, a.sizeBytes)}
+              onUrl={urlFrame1.importUrl}
+              urlResolving={urlFrame1.resolving}
             />
             <UploadZone
               image={frame2?.coverUrl || frame2?.url || null}
@@ -127,6 +134,8 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
               onReject={rejectOversize}
               onClear={() => clearSlot(1)}
               onAsset={(a) => setSlot(1, a.src, a.name || a.id, a.coverSrc, a.sizeBytes)}
+              onUrl={urlFrame2.importUrl}
+              urlResolving={urlFrame2.resolving}
             />
           </div>
           <div className="upload__divider"><span>or</span></div>
@@ -151,6 +160,8 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
           maxSizeBytes={maxSizeBytes}
           onReject={rejectOversize}
           onBrowseActors={() => openActorPicker(-1)}
+          onUrl={urlRef.importUrl}
+          urlResolving={urlRef.resolving}
         />
       )}
 
@@ -177,7 +188,7 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
 /* ── Refs Mode ── */
 
 function RefsMode({
-  images, filled, atCap, maxImages, onAdd, onClear, formats, maxSizeMB, maxSizeBytes, onReject, onBrowseActors,
+  images, filled, atCap, maxImages, onAdd, onClear, formats, maxSizeMB, maxSizeBytes, onReject, onBrowseActors, onUrl, urlResolving,
 }: {
   images: UploadedImage[];
   filled: UploadedImage[];
@@ -190,6 +201,8 @@ function RefsMode({
   maxSizeBytes: number;
   onReject: (file: { sizeBytes: number; name: string }) => void;
   onBrowseActors: () => void;
+  onUrl: (url: string) => void;
+  urlResolving: boolean;
 }) {
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
 
@@ -228,6 +241,8 @@ function RefsMode({
           onReject={onReject}
           onAsset={(a) => onAdd(a.src, a.name || a.id, a.coverSrc, a.sizeBytes)}
           onBrowseActors={onBrowseActors}
+          onUrl={onUrl}
+          urlResolving={urlResolving}
         />
       ) : (
         <div className="vid-uploader__cap">You&apos;ve added the maximum of {maxImages} images</div>

@@ -218,6 +218,11 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
     patch('productName', v);
   }, [patch]);
 
+  /** Prefill the product name from a pasted product page's title — never clobber user input. */
+  const handleProductTitle = useCallback((title: string) => {
+    setState(s => (s.productName ? s : { ...s, productName: title.slice(0, 80) }));
+  }, []);
+
   const handleOpenFullPicker = useCallback(() => {
     setFullPickerOpen(true);
   }, []);
@@ -562,6 +567,7 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
               onUploadStart={handleUploadStart}
               uploading={state.uploading}
               uploaded={!!state.productPublicUrl}
+              onProductTitle={handleProductTitle}
             />
           ) : state.step === 2 ? (
             state.scriptLoading ? (
