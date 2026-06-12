@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { ALLOWED_TYPES, MIME_TO_EXT, resolveWorkspaceId, storeAndTrack } from '@/lib/uploads/ingest';
 import { safeFetch, sniffImageMime, SafeFetchError } from '@/lib/uploads/safe-fetch';
-import { shopifyProductJsonUrl, parseShopifyProductJson, parseHtmlForImages } from '@/lib/uploads/page-parse';
+import { shopifyProductJsonUrl, parseShopifyProductJson, parseHtmlForImages, detectBotWall } from '@/lib/uploads/page-parse';
 
 const MAX_IMAGE_BYTES = 50 * 1024 * 1024; // server ceiling; callers may request less
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
@@ -95,16 +95,25 @@ export async function POST(req: NextRequest) {
       maxBytes,
       timeoutMs: FETCH_TIMEOUT,
       allowedContentTypes: [...allowedMime, ...HTML_TYPES],
+      allowUnknownContentType: true,
     });
   } catch (err) {
     return errorResponse(err);
   }
 
+  // Unknown content-type (some sites omit the header) — decide the branch from the body itself
+  const looksLikeHtml = fetched.contentType === 'application/octet-stream'
+    ? /^\s*(<!doctype|<html)/i.test(fetched.buffer.subarray(0, 1024).toString('utf8'))
+    : false;
+
   // HTML page → extract candidates
-  if (HTML_TYPES.includes(fetched.contentType)) {
+  if (HTML_TYPES.includes(fetched.contentType) || looksLikeHtml) {
     const html = fetched.buffer.subarray(0, MAX_PAGE_BYTES).toString('utf8');
     const parsed = parseHtmlForImages(html, fetched.finalUrl);
     if (parsed.images.length === 0) {
+      if (detectBotWall(html)) {
+        return NextResponse.json({ error: 'That site blocked automated access — try pasting the image address instead' }, { status: 400 });
+      }
       return NextResponse.json({ error: 'No product images found at that link' }, { status: 400 });
     }
     return NextResponse.json({ kind: 'page', title: parsed.title, images: parsed.images });

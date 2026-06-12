@@ -37,6 +37,7 @@ Users can paste a URL instead of uploading a file anywhere an image upload slot 
 ### Activation flow
 - [ ] Paste a **direct image URL** (https png/jpg) → preview appears with instant check badge → Continue advances without "Uploading..."
 - [ ] Paste a **Shopify product page URL** → candidate thumbnail grid appears → pick one → preview + check badge
+- [ ] Paste an **Amazon product page URL** → candidates from Amazon's proprietary markup (landingImage/hiRes) + cleaned title prefill (fixed 2026-06-12: browser UA headers + Amazon-pattern parser)
 - [ ] Product name is **prefilled from page title** in step 4 (and never overwrites a name the user already typed)
 - [ ] Page with a **single og:image** (e.g. a blog post) → auto-selected, no picker
 - [ ] "Use a different link" returns to the link input from the picker
@@ -61,8 +62,15 @@ Users can paste a URL instead of uploading a file anywhere an image upload slot 
 
 ### Production-only checks (after deploy)
 - [ ] SSRF blocking active in prod (dev skips private-IP checks): `http://10.0.0.1/x.png` style URL → "That link can't be reached"
+- [ ] **Amazon from Vercel IPs**: Amazon bot-blocks datacenter IPs — works from residential dev IPs, best-effort in prod. If blocked, the bot-wall detector should show "That site blocked automated access — try pasting the image address instead" (not a generic error)
 - [ ] Piped assets still ingest in prod (vendor URLs are public hosts — should be unaffected)
 - [ ] `/api/resolve-url` stays within function duration limits on slow sites (15s fetch timeout per call)
+
+## Site support notes
+
+- `safeFetch` sends browser-like headers (Chrome UA, Accept-Language) — required by Amazon (omits content-type for UA-less requests) and other UA-gating sites.
+- Image extraction sources, in priority order: Shopify `.json` → JSON-LD Product → og:image → twitter:image → Amazon markup (`data-old-hires`, `data-a-dynamic-image`, `hiRes` gallery JSON).
+- Sites with none of these will return "No product images found at that link" — file upload is always the fallback.
 
 ## Known residual risks
 

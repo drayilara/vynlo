@@ -142,10 +142,42 @@ function parseJsonLd(html: string): JsonLdProduct | null {
   return null;
 }
 
+/** Amazon-style product images: data-old-hires, data-a-dynamic-image JSON attr, hiRes gallery JSON. */
+function amazonImageUrls(html: string): string[] {
+  const out: string[] = [];
+
+  const oldHires = html.match(/data-old-hires\s*=\s*["']([^"']+)["']/i);
+  if (oldHires) out.push(decodeEntities(oldHires[1]));
+
+  const dynamic = html.match(/data-a-dynamic-image\s*=\s*(["'])([\s\S]*?)\1/i);
+  if (dynamic) {
+    try {
+      const map = JSON.parse(decodeEntities(dynamic[2])) as Record<string, [number, number]>;
+      const sorted = Object.entries(map)
+        .filter(([url]) => /^https?:\/\//i.test(url))
+        .sort((a, b) => (b[1]?.[0] ?? 0) * (b[1]?.[1] ?? 0) - (a[1]?.[0] ?? 0) * (a[1]?.[1] ?? 0));
+      if (sorted[0]) out.push(sorted[0][0]);
+    } catch {
+      // malformed attribute — skip
+    }
+  }
+
+  for (const m of html.matchAll(/"hiRes"\s*:\s*"(https?:[^"]+)"/g)) {
+    out.push(m[1]);
+  }
+
+  return out;
+}
+
+/** True when the body looks like a bot wall / robot check instead of a real page. */
+export function detectBotWall(html: string): boolean {
+  return /Robot Check|api-services-support@amazon|captcha/i.test(html);
+}
+
 /**
  * Extracts product image candidates and a title from an HTML page.
- * Priority: JSON-LD Product → og:image (all occurrences) → twitter:image.
- * Title: JSON-LD name → og:title → <title>.
+ * Priority: JSON-LD Product → og:image (all occurrences) → twitter:image → Amazon-style markup.
+ * Title: JSON-LD name → og:title → productTitle span → <title>.
  */
 export function parseHtmlForImages(html: string, baseUrl: string): ParsedPage {
   const jsonLd = parseJsonLd(html);
@@ -155,6 +187,7 @@ export function parseHtmlForImages(html: string, baseUrl: string): ParsedPage {
     ...metaContents(html, 'og:image:secure_url'),
     ...metaContents(html, 'og:image'),
     ...metaContents(html, 'twitter:image'),
+    ...amazonImageUrls(html),
   ];
 
   const seen = new Set<string>();
@@ -169,8 +202,16 @@ export function parseHtmlForImages(html: string, baseUrl: string): ParsedPage {
 
   let title = jsonLd?.name || metaContents(html, 'og:title')[0];
   if (!title) {
+    const productTitle = html.match(/<span[^>]*id\s*=\s*["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i);
+    if (productTitle) title = decodeEntities(productTitle[1].trim()).replace(/\s+/g, ' ');
+  }
+  if (!title) {
     const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    if (m) title = decodeEntities(m[1].trim()).replace(/\s+/g, ' ');
+    if (m) {
+      title = decodeEntities(m[1].trim())
+        .replace(/\s+/g, ' ')
+        .replace(/^Amazon\.[a-z.]+\s*:\s*/i, '');
+    }
   }
 
   return { title: title || undefined, images };

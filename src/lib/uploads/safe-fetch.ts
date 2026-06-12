@@ -28,7 +28,16 @@ interface SafeFetchOptions {
   /** If set, reject responses whose Content-Type (base, lowercased) is not in this list. */
   allowedContentTypes?: string[];
   maxRedirects?: number;
+  /** Pass responses with a missing/octet-stream Content-Type through the type gate; caller sniffs the body. */
+  allowUnknownContentType?: boolean;
 }
+
+// Some sites (e.g. Amazon) omit the Content-Type header or block requests without a browser UA.
+const BROWSER_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  'Accept-Language': 'en-US,en;q=0.9',
+  Accept: 'image/*,text/html,application/json;q=0.9,*/*;q=0.8',
+};
 
 export interface SafeFetchResult {
   buffer: Buffer;
@@ -181,7 +190,7 @@ export async function safeFetch(rawUrl: string, opts: SafeFetchOptions): Promise
       res = await fetch(url, {
         redirect: 'manual',
         signal: deadline,
-        headers: { Accept: 'image/*,text/html,application/json;q=0.9,*/*;q=0.8' },
+        headers: BROWSER_HEADERS,
       });
     } catch (err) {
       if (err instanceof Error && err.name === 'TimeoutError') {
@@ -208,7 +217,12 @@ export async function safeFetch(rawUrl: string, opts: SafeFetchOptions): Promise
   }
 
   const contentType = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase() || 'application/octet-stream';
-  if (opts.allowedContentTypes && !opts.allowedContentTypes.includes(contentType)) {
+  const unknownType = contentType === 'application/octet-stream';
+  if (
+    opts.allowedContentTypes &&
+    !opts.allowedContentTypes.includes(contentType) &&
+    !(unknownType && opts.allowUnknownContentType)
+  ) {
     res.body?.cancel().catch(() => {});
     throw new SafeFetchError('bad_type', `Link returned ${contentType}`);
   }
