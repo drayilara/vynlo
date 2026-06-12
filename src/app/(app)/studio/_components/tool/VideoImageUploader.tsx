@@ -7,6 +7,7 @@ import { toast } from '@/lib/toast';
 import { UploadZone } from '../ui/UploadZone';
 import { Icon } from '../ui/Icon';
 import { ImagePreviewModal } from '../ui/ImagePreviewModal';
+import { UrlCandidatePicker } from '../ui/UrlCandidatePicker';
 import dynamic from 'next/dynamic';
 import { useActors } from '@/app/(app)/studio/_lib/use-actors';
 import { useUrlImport } from '@/app/(app)/studio/_lib/use-url-import';
@@ -165,6 +166,10 @@ export function VideoImageUploader({ images, imageMode, model, onChange }: Video
         />
       )}
 
+      <UrlCandidatePicker {...urlFrame1.picker} />
+      <UrlCandidatePicker {...urlFrame2.picker} />
+      <UrlCandidatePicker {...urlRef.picker} />
+
       <ActorPickerModal
         open={actorPickerOpen}
         onOpenChange={setActorPickerOpen}
@@ -217,7 +222,7 @@ function RefsMode({
               <span className="vid-uploader__thumb-zoom">
                 <Icon name="open_in_full" size={14} />
               </span>
-              <button type="button" className="vid-uploader__thumb-x" onClick={(e) => { e.stopPropagation(); onClear(img.slot); }}>
+              <button type="button" className="vid-uploader__thumb-x" onClick={(e) => { e.stopPropagation(); onClear(img.slot); }} aria-label="Remove image">
                 <Icon name="close" size={12} />
               </button>
             </div>

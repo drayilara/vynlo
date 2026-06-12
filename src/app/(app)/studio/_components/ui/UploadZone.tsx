@@ -58,8 +58,16 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
       return;
     }
     setUrlError(false);
+    setUrlOpen(false);
+    setUrlValue('');
     onUrl(parsed);
   }, [onUrl, urlResolving, urlValue]);
+
+  const closeUrlRow = useCallback(() => {
+    setUrlOpen(false);
+    setUrlValue('');
+    setUrlError(false);
+  }, []);
 
   const openFilePicker = useCallback(() => {
     fileInputRef.current?.click();
@@ -163,7 +171,7 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
         <div className={`upload upload--filled${contain ? ' upload--contain' : ''}`} {...dropProps}>
           <img src={image} alt={name || 'Uploaded image'} onClick={() => setPreviewOpen(true)} style={{ cursor: 'pointer' }} />
           {name && <span className="upload__name">{name}</span>}
-          <button className="upload__remove" onClick={onClear} type="button">
+          <button className="upload__remove" onClick={onClear} type="button" aria-label="Remove image">
             <Icon name="close" />
           </button>
         </div>
@@ -207,16 +215,25 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
       {onUrl && !urlResolving && (
         <span
           className="upload__sub upload__link"
-          onClick={(e) => { e.stopPropagation(); setUrlOpen(o => !o); setUrlError(false); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (urlOpen) closeUrlRow();
+            else { setUrlOpen(true); setUrlError(false); }
+          }}
         >
-          or paste a link
+          {urlOpen ? 'cancel' : 'or paste a link'}
         </span>
       )}
     </button>
   );
 
   const urlRow = onUrl && urlOpen && !urlResolving ? (
-    <div className="upload__url-row">
+    <div
+      className="upload__url-row"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); closeUrlRow(); }
+      }}
+    >
       <input
         className="upload__url-input"
         type="url"
@@ -225,7 +242,9 @@ export function UploadZone({ image, label, sub, onClear, name, slotId, onAsset, 
         autoFocus
         data-invalid={urlError || undefined}
         onChange={(e) => { setUrlValue(e.target.value); setUrlError(false); }}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submitUrl(); } }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); submitUrl(); }
+        }}
       />
       <button type="button" className="upload__url-add" onClick={submitUrl}>
         Add

@@ -48,7 +48,7 @@ export function PromptModal({ value, onChange, maxChars, charCount, charHint, ch
                 {charHint}
               </span>
             )}
-            <button type="button" className="prompt-modal__close" onClick={onClose} title="Close (Esc)">
+            <button type="button" className="prompt-modal__close" onClick={onClose} title="Close (Esc)" aria-label="Close">
               <Icon name="close" />
             </button>
           </div>

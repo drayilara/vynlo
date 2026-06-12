@@ -158,23 +158,6 @@ export async function resolveUrl(
 }
 
 /**
- * Imports an image from a pasted link, auto-taking the first candidate when the
- * link is a product page. Used by studio slots; activation shows a picker instead.
- */
-export async function importImageFromUrl(
-  url: string,
-  opts?: { maxBytes?: number; allowedMime?: string[] },
-): Promise<{ url: string; filename: string; sizeBytes: number }> {
-  const result = await resolveUrl(url, opts);
-  if (result.kind === 'image') return result;
-  const first = result.images[0];
-  if (!first) throw new Error('No image found at that link');
-  const second = await resolveUrl(first.url, opts);
-  if (second.kind !== 'image') throw new Error('No image found at that link');
-  return second;
-}
-
-/**
  * Resolves a media URL to a public Supabase URL.
  * - Public URLs (piped assets): re-uploaded server-side via source_url (visible=false), tiny request body.
  * - Blob URLs (user files): fetched then uploaded directly to Supabase (visible=true).

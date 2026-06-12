@@ -8,6 +8,7 @@ import { FieldLabel } from '../ui/FieldLabel';
 import { RichPicker } from '../ui/RichPicker';
 import type { RichPickerOption } from '@/app/(app)/studio/_lib/types';
 import { ControlRenderer } from '../ui/ControlRenderer';
+import { FieldGroup } from '../ui/FieldGroup';
 import { PromptModal } from '../ui/PromptModal';
 import { Icon } from '../ui/Icon';
 import { getCreditRate, formatCreditLabel } from '@/app/(app)/studio/_lib/credit-config';
@@ -53,9 +54,9 @@ export function ImageCreateForm({ state, set, freeTrialActive, onLockedModelClic
     ? `${charCount.toLocaleString()} / ${maxChars.toLocaleString()}`
     : undefined;
   const charColor = maxChars && charCount / maxChars > 0.95
-    ? '#FF5555'
+    ? 'var(--error)'
     : maxChars && charCount / maxChars > 0.8
-      ? '#FFB800'
+      ? 'var(--warning-400)'
       : undefined;
 
   const handleModelChange = (modelId: string) => {
@@ -124,15 +125,19 @@ export function ImageCreateForm({ state, set, freeTrialActive, onLockedModelClic
       </div>
 
       {/* Dynamic controls from config */}
-      {config && Object.entries(config.controls).map(([key, control]) => (
-        <ControlRenderer
-          key={key}
-          name={key}
-          control={control}
-          value={state.controls[key] ?? control.default}
-          onChange={v => handleControlChange(key, v)}
-        />
-      ))}
+      {config && Object.keys(config.controls).length > 0 && (
+        <FieldGroup label="Settings">
+          {Object.entries(config.controls).map(([key, control]) => (
+            <ControlRenderer
+              key={key}
+              name={key}
+              control={control}
+              value={state.controls[key] ?? control.default}
+              onChange={v => handleControlChange(key, v)}
+            />
+          ))}
+        </FieldGroup>
+      )}
     </>
   );
 }

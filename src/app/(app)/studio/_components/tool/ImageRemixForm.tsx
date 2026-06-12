@@ -16,7 +16,9 @@ import { FieldLabel } from '../ui/FieldLabel';
 import { RichPicker } from '../ui/RichPicker';
 import type { RichPickerOption } from '@/app/(app)/studio/_lib/types';
 import { ControlRenderer } from '../ui/ControlRenderer';
+import { FieldGroup } from '../ui/FieldGroup';
 import { UploadZone } from '../ui/UploadZone';
+import { UrlCandidatePicker } from '../ui/UrlCandidatePicker';
 import { useUrlImport } from '@/app/(app)/studio/_lib/use-url-import';
 import { PromptModal } from '../ui/PromptModal';
 import { Icon } from '../ui/Icon';
@@ -70,9 +72,9 @@ export function ImageRemixForm({ state, set, freeTrialActive, onLockedModelClick
     ? `${charCount.toLocaleString()} / ${maxChars.toLocaleString()}`
     : undefined;
   const charColor = maxChars && charCount / maxChars > 0.95
-    ? '#FF5555'
+    ? 'var(--error)'
     : maxChars && charCount / maxChars > 0.8
-      ? '#FFB800'
+      ? 'var(--warning-400)'
       : undefined;
 
   const handleModelChange = (modelId: string) => {
@@ -127,6 +129,7 @@ export function ImageRemixForm({ state, set, freeTrialActive, onLockedModelClick
                   type="button"
                   className="remix-thumb__remove"
                   onClick={(e) => { e.stopPropagation(); removeSource(i); }}
+                  aria-label="Remove image"
                 >
                   <Icon name="close" />
                 </button>
@@ -140,6 +143,8 @@ export function ImageRemixForm({ state, set, freeTrialActive, onLockedModelClick
           onOpenChange={(open) => { if (!open) setPreviewSrc(null); }}
           src={previewSrc}
         />
+
+        <UrlCandidatePicker {...urlImport.picker} />
 
         {/* Upload zone for adding more */}
         {canAddMore && (
@@ -206,15 +211,19 @@ export function ImageRemixForm({ state, set, freeTrialActive, onLockedModelClick
       </div>
 
       {/* Dynamic controls from config */}
-      {config && Object.entries(config.controls).map(([key, control]) => (
-        <ControlRenderer
-          key={key}
-          name={key}
-          control={control}
-          value={state.controls[key] ?? control.default}
-          onChange={v => handleControlChange(key, v)}
-        />
-      ))}
+      {config && Object.keys(config.controls).length > 0 && (
+        <FieldGroup label="Settings">
+          {Object.entries(config.controls).map(([key, control]) => (
+            <ControlRenderer
+              key={key}
+              name={key}
+              control={control}
+              value={state.controls[key] ?? control.default}
+              onChange={v => handleControlChange(key, v)}
+            />
+          ))}
+        </FieldGroup>
+      )}
 
       <ActorPickerModal
         open={actorPickerOpen}

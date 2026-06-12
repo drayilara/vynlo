@@ -206,7 +206,7 @@ export function AudioConfigModal({
         {/* Header */}
         <div className="acm__header">
           <span className="acm__title">Choose audio source</span>
-          <button className="acm__close" type="button" onClick={() => onOpenChange(false)}>
+          <button className="acm__close" type="button" onClick={() => onOpenChange(false)} aria-label="Close">
             <Icon name="close" />
           </button>
         </div>

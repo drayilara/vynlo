@@ -25,11 +25,12 @@ interface JobCardProps {
   onSaveAsSystemActor?: (asset: Asset) => void;
   isAdmin?: boolean;
   selected: boolean;
+  idx: number;
   onToggle: (item: Asset, idx: number, e: React.MouseEvent) => void;
   selectMode: boolean;
 }
 
-function JobCard({ job, onDismiss, onOpen, onUseAssetIn, onDeleteAsset, onSaveAsActor, onSaveAsSystemActor, isAdmin, selected, onToggle, selectMode }: JobCardProps) {
+function JobCard({ job, idx, onDismiss, onOpen, onUseAssetIn, onDeleteAsset, onSaveAsActor, onSaveAsSystemActor, isAdmin, selected, onToggle, selectMode }: JobCardProps) {
   if (job.status === 'queued' || job.status === 'running') {
     return (
       <div className="history__item" style={{ overflow: 'hidden', lineHeight: 1 }}>
@@ -81,7 +82,7 @@ function JobCard({ job, onDismiss, onOpen, onUseAssetIn, onDeleteAsset, onSaveAs
     return (
       <HistoryItem
         item={item}
-        idx={-1}
+        idx={idx}
         onOpen={onOpen}
         onUseAssetIn={onUseAssetIn}
         onDeleteAsset={onDeleteAsset}
@@ -113,6 +114,8 @@ interface HistoryViewProps {
   onOpen: (item: Asset) => void;
   onUseAssetIn?: (asset: Asset, toolId: string) => void;
   onDeleteAsset?: (asset: Asset) => void;
+  /** Coordinated bulk delete with failure reporting — preferred over per-item onDeleteAsset. */
+  onDeleteAssets?: (assets: Asset[]) => void;
   onSaveAsActor?: (asset: Asset) => void;
   onSaveAsSystemActor?: (asset: Asset) => void;
   isAdmin?: boolean;
@@ -124,7 +127,7 @@ interface HistoryViewProps {
   onCreateProject: (name: string, jobIds: string[], kinds: string[]) => void;
 }
 
-export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDismissJob, hasHistory, historyItems, hasMore, historyLoading, onLoadMore, onOpen, onUseAssetIn, onDeleteAsset, onSaveAsActor, onSaveAsSystemActor, isAdmin, filters, projects, projectsLoading, onAddToProject, onCreateProject }: HistoryViewProps) {
+export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDismissJob, hasHistory, historyItems, hasMore, historyLoading, onLoadMore, onOpen, onUseAssetIn, onDeleteAsset, onDeleteAssets, onSaveAsActor, onSaveAsSystemActor, isAdmin, filters, projects, projectsLoading, onAddToProject, onCreateProject }: HistoryViewProps) {
   const groups: HistoryGroup[] = React.useMemo(() => {
     if (!historyItems || historyItems.length === 0) return [];
     return [{ day: '', items: historyItems }];
@@ -149,27 +152,6 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
   const [bulkDeletePending, setBulkDeletePending] = React.useState(false);
   const lastIdxRef = React.useRef<number | null>(null);
 
-  const flatItems = React.useMemo(() => {
-    const out: Asset[] = [];
-    groups.forEach(g => g.items.forEach((it, i) => out.push({ ...it, _id: g.day + '::' + i })));
-    return out;
-  }, [groups]);
-
-  const toggle = (item: Asset, idx: number, e: React.MouseEvent) => {
-    setSelected(prev => {
-      const next = new Set(prev);
-      if (e?.shiftKey && lastIdxRef.current != null) {
-        const [a, b] = [lastIdxRef.current, idx].sort((x, y) => x - y);
-        for (let i = a; i <= b; i++) next.add(flatItems[i]._id!);
-      } else {
-        if (next.has(item._id!)) next.delete(item._id!);
-        else next.add(item._id!);
-        lastIdxRef.current = idx;
-      }
-      return next;
-    });
-  };
-
   const clearSelection = React.useCallback(() => {
     setSelected(new Set());
     setIsolated(false);
@@ -178,9 +160,25 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
   }, []);
 
   const getSelectedAssets = React.useCallback((): Asset[] => {
-    const all = historyItems ?? [];
-    return all.filter(it => selected.has(it._id ?? it.id));
-  }, [historyItems, selected]);
+    const out: Asset[] = [];
+    const seen = new Set<string>();
+    for (const it of historyItems ?? []) {
+      if (selected.has(it.id) && !seen.has(it.id)) { out.push(it); seen.add(it.id); }
+    }
+    // Freshly-succeeded jobs render as selectable cards before they land in history
+    for (const j of activeJobs) {
+      if (j.status === 'succeeded' && selected.has(j.id) && !seen.has(j.id)) {
+        seen.add(j.id);
+        out.push({
+          id: j.id,
+          src: j.result_urls?.[0] ?? '',
+          kind: (j.result_type as 'image' | 'video') || 'image',
+          origin: 'history',
+        });
+      }
+    }
+    return out;
+  }, [historyItems, activeJobs, selected]);
 
   const handleBulkDownload = React.useCallback(() => {
     const assets = getSelectedAssets();
@@ -190,9 +188,10 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
 
   const handleBulkDelete = React.useCallback(() => {
     const assets = getSelectedAssets();
-    assets.forEach(a => onDeleteAsset?.(a));
+    if (onDeleteAssets) onDeleteAssets(assets);
+    else assets.forEach(a => onDeleteAsset?.(a));
     clearSelection();
-  }, [getSelectedAssets, onDeleteAsset, clearSelection]);
+  }, [getSelectedAssets, onDeleteAssets, onDeleteAsset, clearSelection]);
 
   // Derive isolated from selection — no effect needed
   const effectiveIsolated = isolated && selected.size > 0;
@@ -207,7 +206,7 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
       ? filteredGroups.flatMap(g => g.items)
       : (historyItems ?? []);
     const visible = effectiveIsolated
-      ? items.filter(it => selected.has(it._id ?? it.id))
+      ? items.filter(it => selected.has(it.id))
       : items;
 
     const list: UnifiedItem[] = [];
@@ -232,18 +231,51 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
     return list;
   }, [activeJobs, failedHistoryJobs, historyItems, active, filteredGroups, effectiveIsolated, selected]);
 
+  // Selectable cards in rendered (post-sort) order — one id space: real asset/job ids.
+  const orderedKeys = React.useMemo(() => {
+    const keys: string[] = [];
+    for (const e of unified) {
+      if (e.type === 'asset') keys.push(e.item.id || String(e.idx));
+      else if (e.job.status === 'succeeded' && (e.job.result_urls?.length ?? 0) > 0) keys.push(e.job.id);
+    }
+    return keys;
+  }, [unified]);
+
+  const ordinalByKey = React.useMemo(
+    () => new Map(orderedKeys.map((k, i) => [k, i])),
+    [orderedKeys],
+  );
+
+  const toggle = (item: Asset, idx: number, e: React.MouseEvent) => {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (e?.shiftKey && lastIdxRef.current != null) {
+        const [a, b] = [lastIdxRef.current, idx].sort((x, y) => x - y);
+        for (let i = a; i <= b; i++) {
+          if (orderedKeys[i]) next.add(orderedKeys[i]);
+        }
+      } else {
+        const key = item._id ?? item.id;
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+      }
+      lastIdxRef.current = idx;
+      return next;
+    });
+  };
+
   React.useEffect(() => {
     if (selected.size === 0) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') clearSelection();
       if ((e.metaKey || e.ctrlKey) && e.key === 'a') {
         e.preventDefault();
-        setSelected(new Set(flatItems.map(i => i._id!)));
+        setSelected(new Set(orderedKeys));
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selected, clearSelection, flatItems]);
+  }, [selected, clearSelection, orderedKeys]);
 
   // Show loading skeleton while initial fetch is in progress — prevents empty state flash
   if (historyLoading) {
@@ -264,7 +296,7 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
     );
   }
 
-  if (!showHistory) return <Empty />;
+  if (!showHistory) return <Empty media={media} />;
 
   const selectMode = selected.size > 0;
   const count = selected.size;
@@ -309,6 +341,7 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
               <JobCard
                 key={entry.job.id}
                 job={entry.job}
+                idx={ordinalByKey.get(entry.job.id) ?? -1}
                 onDismiss={onDismissJob}
                 onOpen={onOpen}
                 onUseAssetIn={onUseAssetIn}
@@ -327,7 +360,7 @@ export function HistoryView({ media, activeJobs, failedHistoryJobs, onRedo, onDi
             <HistoryItem
               key={id}
               item={{ ...entry.item, _id: id }}
-              idx={entry.idx}
+              idx={ordinalByKey.get(id) ?? entry.idx}
               onOpen={onOpen}
               onUseAssetIn={onUseAssetIn}
               onDeleteAsset={onDeleteAsset}

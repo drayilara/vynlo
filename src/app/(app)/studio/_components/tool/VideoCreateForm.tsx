@@ -15,6 +15,7 @@ import { FieldLabel } from '../ui/FieldLabel';
 import { RichPicker } from '../ui/RichPicker';
 import { RatioDropdown } from '../ui/ControlRenderer';
 import { Segmented } from '../ui/Segmented';
+import { FieldGroup } from '../ui/FieldGroup';
 import { ToggleRow } from '../ui/ToggleRow';
 import { PromptModal } from '../ui/PromptModal';
 import { Icon } from '../ui/Icon';
@@ -65,9 +66,9 @@ export function VideoCreateForm({ state, set, isFirstVideo, freeTrialActive, onL
     ? `${charCount.toLocaleString()} / ${maxChars.toLocaleString()}`
     : undefined;
   const charColor = maxChars && charCount / maxChars > 0.95
-    ? '#FF5555'
+    ? 'var(--error)'
     : maxChars && charCount / maxChars > 0.8
-      ? '#FFB800'
+      ? 'var(--warning-400)'
       : undefined;
 
   const qualityOptions = VIDEO_QUALITY
@@ -133,7 +134,9 @@ export function VideoCreateForm({ state, set, isFirstVideo, freeTrialActive, onL
         />
       </div>
 
-      {/* Field 4: Aspect Ratio (dropdown matching image studio) */}
+      {/* Field 4+: secondary parameters */}
+      <FieldGroup label="Settings">
+
       <div className="field">
         <FieldLabel>Aspect ratio</FieldLabel>
         <RatioDropdown
@@ -186,6 +189,8 @@ export function VideoCreateForm({ state, set, isFirstVideo, freeTrialActive, onL
           onChange={(v) => set({ draftMode: v })}
         />
       </div>}
+
+      </FieldGroup>
     </>
   );
 }

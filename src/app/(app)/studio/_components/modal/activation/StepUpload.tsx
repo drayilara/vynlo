@@ -1,8 +1,10 @@
 'use client';
 
-import { useRef, useState, useCallback, useEffect } from 'react';
+import { useRef, useState, useCallback, useEffect, useImperativeHandle, type Ref } from 'react';
 import { toast } from 'sonner';
 import { Icon } from '../../ui/Icon';
+import { CandidateGrid } from '../../ui/CandidateGrid';
+import { ImagePreviewModal } from '../../ui/ImagePreviewModal';
 import { useStudio } from '@/app/(app)/studio/_lib/studio-context';
 import { uploadMedia, resolveUrl, type PageImageCandidate } from '@/app/(app)/studio/_lib/upload-media';
 import type { AssetPayload } from '@/app/(app)/studio/_lib/types';
@@ -22,6 +24,11 @@ function parseHttpUrl(text: string): string | null {
   }
 }
 
+export interface StepUploadHandle {
+  /** Leave the candidate-picking view and return to the upload state. */
+  exitPicking: () => void;
+}
+
 interface StepUploadProps {
   value: AssetPayload | null;
   onChange: (v: AssetPayload | null) => void;
@@ -33,9 +40,12 @@ interface StepUploadProps {
   uploaded?: boolean;
   /** A product page link supplied a title — parent may prefill the product name */
   onProductTitle?: (title: string) => void;
+  /** Reports when the candidate-picking view is shown — parent renders a footer Back button */
+  onPickingChange?: (picking: boolean) => void;
+  ref?: Ref<StepUploadHandle>;
 }
 
-export function StepUpload({ value, onChange, onUploadStart, uploading, uploaded, onProductTitle }: StepUploadProps) {
+export function StepUpload({ value, onChange, onUploadStart, uploading, uploaded, onProductTitle, onPickingChange, ref }: StepUploadProps) {
   const { isMobile } = useStudio();
   const fileRef = useRef<HTMLInputElement>(null);
   const blobUrlRef = useRef<string | null>(null);
@@ -46,6 +56,7 @@ export function StepUpload({ value, onChange, onUploadStart, uploading, uploaded
   const [linkError, setLinkError] = useState(false);
   const [candidates, setCandidates] = useState<PageImageCandidate[]>([]);
   const [pageTitle, setPageTitle] = useState<string | null>(null);
+  const [zoomCandidate, setZoomCandidate] = useState<PageImageCandidate | null>(null);
   // Ignore late resolutions after the user cleared or restarted the link flow
   const resolveSeqRef = useRef(0);
 
@@ -115,7 +126,7 @@ export function StepUpload({ value, onChange, onUploadStart, uploading, uploaded
     } catch (err) {
       if (seq !== resolveSeqRef.current) return;
       toast.error(err instanceof Error ? err.message : 'Failed to fetch that link');
-      setMode(fromPicker ? 'picking' : 'link');
+      setMode(fromPicker ? 'picking' : 'idle');
     }
   }, [acceptImported, onProductTitle]);
 
@@ -126,6 +137,7 @@ export function StepUpload({ value, onChange, onUploadStart, uploading, uploaded
       return;
     }
     setLinkError(false);
+    setLinkValue('');
     resolveLink(parsed);
   }, [linkValue, resolveLink]);
 
@@ -190,12 +202,20 @@ export function StepUpload({ value, onChange, onUploadStart, uploading, uploaded
     onChange(null);
   }, [onChange]);
 
-  const backToLink = useCallback(() => {
+  const exitPicking = useCallback(() => {
     resolveSeqRef.current += 1;
     setCandidates([]);
     setPageTitle(null);
-    setMode('link');
+    setZoomCandidate(null);
+    setMode('idle');
   }, []);
+
+  useImperativeHandle(ref, () => ({ exitPicking }), [exitPicking]);
+
+  useEffect(() => {
+    onPickingChange?.(mode === 'picking');
+    return () => onPickingChange?.(false);
+  }, [mode, onPickingChange]);
 
   if (!value && mode === 'picking') {
     return (
@@ -204,21 +224,34 @@ export function StepUpload({ value, onChange, onUploadStart, uploading, uploaded
         <div className="activation__subtitle">
           {pageTitle ? <>We found these on &ldquo;{pageTitle}&rdquo;.</> : 'We found these images on that page.'}
         </div>
-        <div className="activation__candidates">
-          {candidates.map(c => (
-            <button
-              key={c.url}
-              type="button"
-              className="activation__candidate"
-              onClick={() => resolveLink(c.url, true)}
-            >
-              <img src={c.url} alt={c.alt || 'Product photo'} onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = 'none'; }} />
-            </button>
-          ))}
-        </div>
-        <button type="button" className="activation__link-back" onClick={backToLink}>
-          Use a different link
-        </button>
+        <CandidateGrid
+          candidates={candidates}
+          onSelect={(url) => resolveLink(url, true)}
+          onZoom={setZoomCandidate}
+        />
+        <ImagePreviewModal
+          open={!!zoomCandidate}
+          onOpenChange={(o) => { if (!o) setZoomCandidate(null); }}
+          src={zoomCandidate?.url ?? null}
+          title="Product photo"
+          actions={
+            <>
+              <button type="button" className="actor-preview__back" onClick={() => setZoomCandidate(null)}>
+                Back
+              </button>
+              <button
+                type="button"
+                className="actor-preview__use"
+                onClick={() => {
+                  if (zoomCandidate) resolveLink(zoomCandidate.url, true);
+                  setZoomCandidate(null);
+                }}
+              >
+                Use this image
+              </button>
+            </>
+          }
+        />
       </div>
     );
   }
@@ -275,9 +308,13 @@ export function StepUpload({ value, onChange, onUploadStart, uploading, uploaded
             {!dragging && (
               <div
                 className="activation__drop-hint upload__link"
-                onClick={(e) => { e.stopPropagation(); setMode(m => m === 'link' ? 'idle' : 'link'); setLinkError(false); }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (mode === 'link') { setMode('idle'); setLinkValue(''); setLinkError(false); }
+                  else { setMode('link'); setLinkError(false); }
+                }}
               >
-                or paste a product link
+                {mode === 'link' ? 'cancel' : 'or paste a product link'}
               </div>
             )}
           </>
@@ -285,7 +322,12 @@ export function StepUpload({ value, onChange, onUploadStart, uploading, uploaded
       </div>
 
       {!value && mode === 'link' && (
-        <div className="upload__url-row">
+        <div
+          className="upload__url-row"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') { e.stopPropagation(); setMode('idle'); setLinkValue(''); setLinkError(false); }
+          }}
+        >
           <input
             className="upload__url-input"
             type="url"
@@ -294,7 +336,9 @@ export function StepUpload({ value, onChange, onUploadStart, uploading, uploaded
             autoFocus
             data-invalid={linkError || undefined}
             onChange={(e) => { setLinkValue(e.target.value); setLinkError(false); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submitLink(); } }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); submitLink(); }
+            }}
           />
           <button type="button" className="upload__url-add" onClick={submitLink}>
             Add

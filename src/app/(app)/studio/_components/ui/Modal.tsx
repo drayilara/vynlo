@@ -20,18 +20,33 @@ interface ModalProps {
    * by children) also arrive here — guard with a DOM containment check if needed.
    */
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+  /**
+   * Radix autofocuses the first focusable element on open — the X button.
+   * Set this to focus the content element instead, so Enter shortcuts handled
+   * via onKeyDown aren't swallowed by the focused close button.
+   */
+  focusContentOnOpen?: boolean;
 }
 
 /** Base modal shell — Radix Dialog with Vynlo design system styling. */
-export function Modal({ open, onOpenChange, children, width = 420, preventDismiss, onEscapeKeyDown, onKeyDown }: ModalProps) {
+export function Modal({ open, onOpenChange, children, width = 420, preventDismiss, onEscapeKeyDown, onKeyDown, focusContentOnOpen }: ModalProps) {
+  const contentRef = React.useRef<HTMLDivElement>(null);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="vc-modal__overlay" />
         <Dialog.Content
+          ref={contentRef}
           className="vc-modal__content"
+          tabIndex={focusContentOnOpen ? -1 : undefined}
           onClick={e => e.stopPropagation()}
           onKeyDown={onKeyDown}
+          {...(focusContentOnOpen && {
+            onOpenAutoFocus: (e: Event) => {
+              e.preventDefault();
+              contentRef.current?.focus();
+            },
+          })}
           style={{ maxWidth: width }}
           onInteractOutside={(e) => {
             if (preventDismiss) { e.preventDefault(); return; }

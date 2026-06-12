@@ -185,6 +185,7 @@ export function RatioDropdown({ options, value, onChange, icon, grouped }: Ratio
         ref={triggerRef}
         type="button"
         className="ratio-dropdown__trigger"
+        data-open={open || undefined}
         onClick={handleToggle}
       >
         {(box || (icon !== false && icon)) && (

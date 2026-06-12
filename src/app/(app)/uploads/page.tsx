@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useCallback } from 'react';
+import { toast } from 'sonner';
 import { AnimatePresence } from 'framer-motion';
 import { MediaSection } from '@/app/(app)/studio/_components/output/MediaSection';
 import { HistoryItem, ConfirmDeleteModal } from '@/app/(app)/studio/_components/output/HistoryItem';
@@ -123,16 +124,22 @@ export default function UploadsPage() {
   // ── Delete ──
 
   const deleteUpload = useCallback(async (asset: Asset) => {
-    await fetch(`/api/uploads/${asset.id}`, { method: 'DELETE' });
+    const res = await fetch(`/api/uploads/${asset.id}`, { method: 'DELETE' });
+    if (!res.ok) toast.error('Failed to delete');
     await mutate();
   }, [mutate]);
 
   const handleBulkDelete = useCallback(async () => {
     setBulkDeletePending(false);
     const ids = Array.from(selected);
-    await Promise.all(ids.map(id => fetch(`/api/uploads/${id}`, { method: 'DELETE' })));
+    const results = await Promise.allSettled(ids.map(async (id) => {
+      const res = await fetch(`/api/uploads/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }));
     clearSelection();
     await mutate();
+    const failed = results.filter(r => r.status === 'rejected').length;
+    if (failed > 0) toast.error(`Failed to delete ${failed} of ${ids.length}`);
   }, [selected, clearSelection, mutate]);
 
   const handleBulkDownload = useCallback(() => {

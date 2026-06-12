@@ -16,6 +16,8 @@ import { MODEL_RULES } from '@/app/(app)/studio/_lib/validation';
 import { useActors } from '@/app/(app)/studio/_lib/use-actors';
 import { FieldLabel } from '../ui/FieldLabel';
 import { UploadZone } from '../ui/UploadZone';
+import { FieldGroup } from '../ui/FieldGroup';
+import { UrlCandidatePicker } from '../ui/UrlCandidatePicker';
 import { useUrlImport } from '@/app/(app)/studio/_lib/use-url-import';
 import { RichPicker } from '../ui/RichPicker';
 import dynamic from 'next/dynamic';
@@ -110,9 +112,9 @@ export function VideoLipSyncForm({ state, set, isFirstVideo, freeTrialActive, on
   const charCount = state.prompt.length;
   const charHint = `${charCount.toLocaleString()} / ${maxChars.toLocaleString()}`;
   const charColor = charCount / maxChars > 0.95
-    ? '#FF5555'
+    ? 'var(--error)'
     : charCount / maxChars > 0.8
-      ? '#FFB800'
+      ? 'var(--warning-400)'
       : undefined;
 
   return (
@@ -131,6 +133,7 @@ export function VideoLipSyncForm({ state, set, isFirstVideo, freeTrialActive, on
           onUrl={urlImport.importUrl}
           urlResolving={urlImport.resolving}
         />
+        <UrlCandidatePicker {...urlImport.picker} />
       </div>
 
       {/* ── Audio config (modal trigger) ── */}
@@ -142,6 +145,7 @@ export function VideoLipSyncForm({ state, set, isFirstVideo, freeTrialActive, on
               className="audio-config-summary__play"
               type="button"
               onClick={audioPlayer.toggle}
+              aria-label={audioPlayer.isPlaying ? 'Pause audio' : 'Play audio'}
             >
               <Icon name={audioPlayer.isPlaying ? 'pause' : 'play_arrow'} />
             </button>
@@ -168,6 +172,7 @@ export function VideoLipSyncForm({ state, set, isFirstVideo, freeTrialActive, on
                 className="audio-config-summary__download"
                 type="button"
                 onClick={() => downloadAudio(state.audioConfig!.audioUrl!, state.audioConfig!.mode)}
+                aria-label="Download audio"
               >
                 <Icon name="download" />
               </button>
@@ -176,6 +181,7 @@ export function VideoLipSyncForm({ state, set, isFirstVideo, freeTrialActive, on
               className="audio-config-summary__remove"
               type="button"
               onClick={() => { audioPlayer.reset(); set({ audioConfig: null }); }}
+              aria-label="Remove audio"
             >
               <Icon name="close" />
             </button>
@@ -258,7 +264,7 @@ export function VideoLipSyncForm({ state, set, isFirstVideo, freeTrialActive, on
 
       {/* ── Seedance 2.0 settings ── */}
       {state.model === 'seedance2' && (
-        <>
+        <FieldGroup label="Settings">
           <div className="field">
             <FieldLabel>Aspect ratio</FieldLabel>
             <RatioDropdown
@@ -288,12 +294,12 @@ export function VideoLipSyncForm({ state, set, isFirstVideo, freeTrialActive, on
               onChange={(v) => set({ draftMode: v })}
             />
           </div>
-        </>
+        </FieldGroup>
       )}
 
       {/* ── HeyGen settings ── */}
       {state.model === 'heygen' && (
-        <>
+        <FieldGroup label="Settings">
           <div className="field">
             <FieldLabel>Aspect ratio</FieldLabel>
             <RatioDropdown
@@ -314,7 +320,7 @@ export function VideoLipSyncForm({ state, set, isFirstVideo, freeTrialActive, on
               icon={false}
             />
           </div>
-        </>
+        </FieldGroup>
       )}
 
       {/* Audio Config Modal */}

@@ -75,15 +75,20 @@ export async function DELETE(
     .delete()
     .eq('job_id', id);
 
-  // Delete the job itself
-  const { error } = await supabase
+  // Delete the job itself; select back the deleted row so a no-op delete
+  // (wrong id / not owned) is reported instead of pretending success
+  const { data: deleted, error } = await supabase
     .from('jobs')
     .delete()
     .eq('id', id)
-    .eq('user_id', user.id);
+    .eq('user_id', user.id)
+    .select('id');
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  if (!deleted || deleted.length === 0) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
   return NextResponse.json({ deleted: true });

@@ -1,9 +1,14 @@
 'use client';
 
 import React from 'react';
+import { toast } from 'sonner';
+import { AnimatePresence } from 'framer-motion';
 import { Icon } from '@/app/(app)/studio/_components/ui/Icon';
-import { HistoryItem } from '@/app/(app)/studio/_components/output/HistoryItem';
+import { HistoryItem, ConfirmDeleteModal } from '@/app/(app)/studio/_components/output/HistoryItem';
+import { SelectionBar } from '@/app/(app)/studio/_components/output/SelectionBar';
 import { isActive, matchesAsset } from '@/app/(app)/studio/_lib/filter-utils';
+import { useAssetSelection } from '@/app/(app)/studio/_lib/use-asset-selection';
+import { downloadAsset } from '@/app/(app)/studio/_lib/asset-utils';
 import { useUploads } from '@/app/(app)/studio/_lib/use-uploads';
 import { useProjects, useProjectItems } from '@/app/(app)/studio/_lib/use-projects';
 import { useImageUpload } from '@/app/(app)/studio/_lib/use-image-upload';
@@ -33,7 +38,8 @@ export function AssetBrowser({ mode, onOpen, onUseAssetIn, onDeleteAsset, filter
 
   const handleDelete = React.useCallback(async (asset: Asset) => {
     if (asset.origin === 'upload') {
-      await fetch(`/api/uploads/${asset.id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/uploads/${asset.id}`, { method: 'DELETE' });
+      if (!res.ok) toast.error('Failed to delete');
       await mutate();
     } else {
       onDeleteAsset?.(asset);
@@ -44,14 +50,39 @@ export function AssetBrowser({ mode, onOpen, onUseAssetIn, onDeleteAsset, filter
   const { items: projectItems, loading: projectItemsLoading } = useProjectItems(projectId);
 
   const active = isActive(filters);
-  let items: Asset[] | null = null;
 
-  if (isUploads) {
-    items = uploads.map(u => ({
+  const uploadAssets = React.useMemo(() => {
+    if (!isUploads) return [];
+    let arr: Asset[] = uploads.map(u => ({
       id: u.id, src: u.public_url, kind: u.type as 'image' | 'video', name: u.filename, origin: 'upload' as const,
       createdAt: u.created_at,
     }));
-    if (active) items = items.filter(a => matchesAsset(a, filters));
+    if (active) arr = arr.filter(a => matchesAsset(a, filters));
+    return arr;
+  }, [isUploads, uploads, active, filters]);
+
+  const sel = useAssetSelection(uploadAssets, isUploads);
+
+  const handleBulkDownload = React.useCallback(() => {
+    uploadAssets.filter(a => sel.selected.has(a.id)).forEach(a => downloadAsset(a));
+  }, [uploadAssets, sel.selected]);
+
+  const handleBulkDelete = React.useCallback(async () => {
+    const ids = Array.from(sel.selected);
+    const results = await Promise.allSettled(ids.map(async (id) => {
+      const res = await fetch(`/api/uploads/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }));
+    sel.clear();
+    await mutate();
+    const failed = results.filter(r => r.status === 'rejected').length;
+    if (failed > 0) toast.error(`Failed to delete ${failed} of ${ids.length}`);
+  }, [sel, mutate]);
+
+  let items: Asset[] | null = null;
+
+  if (isUploads) {
+    items = sel.visible;
   } else if (isProjectDetail) {
     // Single pass: map, filter empty src, and apply filters together
     const mapped: Asset[] = [];
@@ -128,16 +159,46 @@ export function AssetBrowser({ mode, onOpen, onUseAssetIn, onDeleteAsset, filter
               <span>{uploading ? 'Uploading…' : 'Upload media'}</span>
             </button>
           )}
-          {items && items.map((a) => (
+          {items && items.map((a, i) => (
             <HistoryItem
               key={a.id}
               item={a}
+              idx={i}
               onOpen={onOpen || NOOP_OPEN}
               onUseAssetIn={onUseAssetIn}
               onDeleteAsset={handleDelete}
+              {...(isUploads && {
+                selected: sel.selected.has(a.id),
+                selectMode: sel.selectMode,
+                onToggle: sel.toggle,
+              })}
             />
           ))}
         </div>
+      )}
+
+      <AnimatePresence>
+        {isUploads && sel.selectMode && (
+          <SelectionBar
+            count={sel.selected.size}
+            isolated={sel.isolated}
+            onClear={sel.clear}
+            onDownload={handleBulkDownload}
+            onDelete={() => sel.setBulkDeletePending(true)}
+            onDeselectAll={sel.clear}
+            onToggleIsolate={sel.toggleIsolate}
+            showProjectActions={false}
+            deletePrimary
+          />
+        )}
+      </AnimatePresence>
+
+      {isUploads && sel.bulkDeletePending && (
+        <ConfirmDeleteModal
+          count={sel.selected.size}
+          onCancel={() => sel.setBulkDeletePending(false)}
+          onConfirm={handleBulkDelete}
+        />
       )}
     </div>
   );

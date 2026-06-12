@@ -30,13 +30,14 @@ interface OutputProps {
   onNavigate?: (asset: Asset) => void;
   useAssetIn?: (asset: Asset, toolId: string) => void;
   onDeleteAsset?: (asset: Asset) => void;
+  onDeleteAssets?: (assets: Asset[]) => void;
   onSaveAsActor?: (asset: Asset) => void;
   onSaveAsSystemActor?: (asset: Asset) => void;
   isAdmin?: boolean;
   showResultsRef?: React.MutableRefObject<(() => void) | null>;
 }
 
-export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, history, hasMore, historyLoading, onLoadMore, onNavigate, useAssetIn, onDeleteAsset, onSaveAsActor, onSaveAsSystemActor, isAdmin, showResultsRef }: OutputProps) {
+export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, history, hasMore, historyLoading, onLoadMore, onNavigate, useAssetIn, onDeleteAsset, onDeleteAssets, onSaveAsActor, onSaveAsSystemActor, isAdmin, showResultsRef }: OutputProps) {
   const [openItem, setOpenItem] = React.useState<Asset | null>(null);
   const [browser, setBrowser] = React.useState<string | { projectId: string } | null>(null);
   const [scopeOpen, setScopeOpen] = React.useState(false);
@@ -255,7 +256,7 @@ export function Output({ media, activeJobs, generate, onDismissJob, hasHistory, 
             onRedo={generate} onDismissJob={onDismissJob} hasHistory={hasHistory}
             historyItems={allItems} hasMore={hasMore} historyLoading={historyLoading}
             onLoadMore={onLoadMore} onOpen={setOpenItem} onUseAssetIn={handleUseAssetIn}
-            onDeleteAsset={onDeleteAsset} onSaveAsActor={onSaveAsActor} onSaveAsSystemActor={onSaveAsSystemActor} isAdmin={isAdmin} filters={filters}
+            onDeleteAsset={onDeleteAsset} onDeleteAssets={onDeleteAssets} onSaveAsActor={onSaveAsActor} onSaveAsSystemActor={onSaveAsSystemActor} isAdmin={isAdmin} filters={filters}
             projects={projects} projectsLoading={projectsLoading}
             onAddToProject={handleAddToProject} onCreateProject={handleCreateProject}
           />

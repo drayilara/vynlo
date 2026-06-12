@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { Modal, ModalTitle } from '../ui/Modal';
 import { Icon } from '../ui/Icon';
 import * as VisuallyHidden from '@radix-ui/react-visually-hidden';
-import { StepUpload } from './activation/StepUpload';
+import { StepUpload, type StepUploadHandle } from './activation/StepUpload';
 import { StepActor } from './activation/StepActor';
 import { StepScript, INITIAL_SCRIPT } from './activation/StepScript';
 import { StepGenerate } from './activation/StepGenerate';
@@ -138,6 +138,14 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
 
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
+  const stepUploadRef = useRef<StepUploadHandle>(null);
+  const productPickingRef = useRef(false);
+  const [productPicking, setProductPicking] = useState(false);
+  const handlePickingChange = useCallback((picking: boolean) => {
+    productPickingRef.current = picking;
+    setProductPicking(picking);
+  }, []);
+
   const closeAndReset = useCallback(() => {
     const src = stateRef.current.productImage?.src;
     if (src && src.startsWith('blob:')) URL.revokeObjectURL(src);
@@ -158,7 +166,7 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
     }
   }, [onOpenChange, closeAndReset]);
 
-  /** X button / Escape: close instantly when there's nothing to lose, else toggle the confirm. */
+  /** X button: close instantly when there's nothing to lose, else toggle the confirm. */
   const requestClose = useCallback(() => {
     if (stateRef.current.step === 1 && !stateRef.current.productImage) {
       closeAndReset();
@@ -166,6 +174,18 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
     }
     setShowCloseConfirm(s => !s);
   }, [closeAndReset]);
+
+  /** Escape: peel back the innermost layer first — link row, then picking, then the close flow. */
+  const handleEscapeClose = useCallback(() => {
+    // Radix's Escape fires before the link row's own handler — let it close
+    // just the paste-a-link row instead of the whole modal.
+    if (document.activeElement?.closest('.upload__url-row')) return;
+    if (productPickingRef.current) {
+      stepUploadRef.current?.exitPicking();
+      return;
+    }
+    requestClose();
+  }, [requestClose]);
 
   const handleProductChange = useCallback((v: AssetPayload | null) => {
     patch('productImage', v);
@@ -476,17 +496,26 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
           <button type="button" className="activation__btn-back" onClick={goBack} disabled={isGeneratingScript}>
             Back
           </button>
+        ) : productPicking ? (
+          <button type="button" className="activation__btn-back" onClick={() => stepUploadRef.current?.exitPicking()}>
+            Back
+          </button>
         ) : (
           <span />
         )}
-        <button
-          type="button"
-          className="activation__btn-next"
-          disabled={!canProceed() || isUploading || isGeneratingScript}
-          onClick={goNext}
-        >
-          {isUploading ? 'Uploading...' : isGeneratingScript ? 'Generating...' : 'Continue'}
-        </button>
+        <div className="activation__footer-cta">
+          {canProceed() && !isUploading && !isGeneratingScript && (
+            <span className="activation__enter-hint">press <kbd>⏎ Enter</kbd></span>
+          )}
+          <button
+            type="button"
+            className="activation__btn-next"
+            disabled={!canProceed() || isUploading || isGeneratingScript}
+            onClick={goNext}
+          >
+            {isUploading ? 'Uploading...' : isGeneratingScript ? 'Generating...' : 'Continue'}
+          </button>
+        </div>
       </div>
     );
   };
@@ -496,9 +525,10 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
     <Modal
       open={open}
       onOpenChange={handleOpenChange}
-      width={900}
+      width={1000}
       preventDismiss
-      onEscapeKeyDown={requestClose}
+      onEscapeKeyDown={handleEscapeClose}
+      focusContentOnOpen
       onKeyDown={handleContentKeyDown}
     >
       <VisuallyHidden.Root asChild>
@@ -562,12 +592,14 @@ export function ActivationModal({ open, onOpenChange, onComplete }: ActivationMo
         >
           {state.step === 1 ? (
             <StepUpload
+              ref={stepUploadRef}
               value={state.productImage}
               onChange={handleProductChange}
               onUploadStart={handleUploadStart}
               uploading={state.uploading}
               uploaded={!!state.productPublicUrl}
               onProductTitle={handleProductTitle}
+              onPickingChange={handlePickingChange}
             />
           ) : state.step === 2 ? (
             state.scriptLoading ? (

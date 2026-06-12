@@ -273,6 +273,28 @@ export default function StudioPage() {
     }
   }, [removeHistoryItem, dismissJob, refreshHistory, showToast]);
 
+  // Coordinated bulk delete: optimistic removal for all, then settle every request
+  // and report partial failures honestly instead of N independent toasts/refetches.
+  const deleteAssets = useCallback(async (assets: Asset[]) => {
+    if (assets.length === 0) return;
+    for (const a of assets) {
+      removeHistoryItem(a.id);
+      dismissJob(a.id);
+    }
+    const results = await Promise.allSettled(assets.map(async (a) => {
+      const res = await fetch(`/api/jobs/${a.id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }));
+    const failed = results.filter(r => r.status === 'rejected').length;
+    if (failed > 0) {
+      // Restore anything the server still has
+      refreshHistory();
+      showToast(`Failed to delete ${failed} of ${assets.length}`, 'error');
+    } else {
+      showToast(assets.length === 1 ? 'Asset deleted' : `Deleted ${assets.length} assets`, 'success');
+    }
+  }, [removeHistoryItem, dismissJob, refreshHistory, showToast]);
+
   // Submit a real job to the backend with vendor-specific payload.
   // Reads forms via getState() to keep callback stable (rerender-functional-setstate).
   const [submitting, setSubmitting] = useState(false);
@@ -491,6 +513,7 @@ export default function StudioPage() {
       onLoadMore={loadMore}
       useAssetIn={useAssetIn}
       onDeleteAsset={deleteAsset}
+      onDeleteAssets={deleteAssets}
       onSaveAsActor={handleSaveAsActor}
       onSaveAsSystemActor={isAdmin ? handleSaveAsSystemActor : undefined}
       isAdmin={isAdmin}

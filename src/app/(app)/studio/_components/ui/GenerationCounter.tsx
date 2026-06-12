@@ -17,6 +17,7 @@ export function GenerationCounter({ value, onChange, min = 1, max = 4 }: Generat
         className="gen-counter__btn"
         disabled={value <= min}
         onClick={() => onChange(Math.max(min, value - 1))}
+        aria-label="Fewer generations"
       >
         <Icon name="remove" />
       </button>
@@ -26,6 +27,7 @@ export function GenerationCounter({ value, onChange, min = 1, max = 4 }: Generat
         className="gen-counter__btn"
         disabled={value >= max}
         onClick={() => onChange(Math.min(max, value + 1))}
+        aria-label="More generations"
       >
         <Icon name="add" />
       </button>
